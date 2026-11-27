@@ -83,7 +83,7 @@ A trace-driven pilot joins Azure VM CPU/memory requests with the 2025 hourly DE/
 .\.venv\Scripts\python.exe experiments\analyze_pilot.py --input results\trace_driven_30seed_2025.csv
 ```
 
-The current 30-seed pilot summary is in [docs/trace-driven-pilot-findings.md](docs/trace-driven-pilot-findings.md). It is exploratory and not final evidence.
+The current 30-seed pilot summary is in [docs/trace-driven-pilot-findings.md](docs/trace-driven-pilot-findings.md). It is exploratory and not final evidence. The objective-weight and 100-seed pair-swap ablations are documented in [docs/optimizer-ablation.md](docs/optimizer-ablation.md).
 
 This experiment uses trace-derived CPU/memory requests but simulated runtime, network, power, and deadline models. The Azure trace and European grid data are not geographically matched. The carbon-data outputs are excluded from Git pending confirmation of output-data reuse terms. See `docs/experiment-protocol.md`.
 

@@ -117,6 +117,11 @@ def run_trace_benchmark(
     seeds: list[int],
     workload_count: int,
     deadline_slack: float,
+    carbon_weight: float,
+    latency_weight: float,
+    energy_weight: float,
+    annealing_time_budget_s: float,
+    enable_pair_swaps: bool,
     trace_path: Path,
     carbon_path: Path,
 ) -> pd.DataFrame:
@@ -167,9 +172,13 @@ def run_trace_benchmark(
                 nodes,
                 signal,
                 seed=seed,
-                time_budget_s=0.5,
+                time_budget_s=annealing_time_budget_s,
                 cpu_quantum_cores=0.01,
                 memory_quantum_gb=0.01,
+                carbon_weight=carbon_weight,
+                latency_weight=latency_weight,
+                energy_weight=energy_weight,
+                enable_pair_swaps=enable_pair_swaps,
             ),
             milp_reference(
                 workloads,
@@ -202,6 +211,11 @@ def run_trace_benchmark(
                     "runtime_model": "simulated: (5 + 4*CPU_cores + 0.2*memory_GB) / node_speed",
                     "network_model": "simulated node-specific latency ranges",
                     "deadline_slack": deadline_slack,
+                    "objective_carbon_weight": carbon_weight,
+                    "objective_latency_weight": latency_weight,
+                    "objective_energy_weight": energy_weight,
+                    "annealing_time_budget_s": annealing_time_budget_s,
+                    "pair_swaps_enabled": enable_pair_swaps,
                     "workloads_sampled": workload_count,
                 }
             )
@@ -218,6 +232,11 @@ def main() -> None:
     parser.add_argument("--seeds", type=int, default=5)
     parser.add_argument("--workloads", type=int, default=24)
     parser.add_argument("--deadline-slack", type=float, default=2.0)
+    parser.add_argument("--carbon-weight", type=float, default=0.6)
+    parser.add_argument("--latency-weight", type=float, default=0.25)
+    parser.add_argument("--energy-weight", type=float, default=0.15)
+    parser.add_argument("--annealing-time-budget-s", type=float, default=0.5)
+    parser.add_argument("--disable-pair-swaps", action="store_true")
     parser.add_argument(
         "--trace",
         type=Path,
@@ -238,6 +257,11 @@ def main() -> None:
         seeds=list(range(1, args.seeds + 1)),
         workload_count=args.workloads,
         deadline_slack=args.deadline_slack,
+        carbon_weight=args.carbon_weight,
+        latency_weight=args.latency_weight,
+        energy_weight=args.energy_weight,
+        annealing_time_budget_s=args.annealing_time_budget_s,
+        enable_pair_swaps=not args.disable_pair_swaps,
         trace_path=args.trace,
         carbon_path=args.carbon,
     )

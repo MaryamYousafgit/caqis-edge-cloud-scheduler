@@ -58,9 +58,7 @@ def test_annealing_is_reproducible_for_fixed_seed():
 def test_annealing_candidate_is_validated_before_use():
     workloads, nodes, carbon = small_problem()
     model = build_qubo(build_candidates(workloads, nodes, carbon), workloads, nodes)
-    bits, _, _ = simulated_annealing(
-        model, seed=11, time_budget_s=1.0, max_sweeps=500
-    )
+    bits, _, _ = simulated_annealing(model, seed=11, time_budget_s=1.0, max_sweeps=500)
     plan = model.decode(bits)
     assert validate_plan(plan, workloads, nodes, carbon) == []
 
@@ -111,3 +109,18 @@ def test_feasible_annealing_is_reproducible():
     )
     assert np.array_equal(first, second)
     assert first_energy == second_energy
+
+
+def test_qubo_objective_weights_change_placement_objective():
+    workloads, nodes, carbon = small_problem()
+    candidates = build_candidates(workloads, nodes, carbon)
+    balanced = build_qubo(candidates, workloads, nodes)
+    carbon_first = build_qubo(
+        candidates,
+        workloads,
+        nodes,
+        carbon_weight=0.9,
+        latency_weight=0.08,
+        energy_weight=0.02,
+    )
+    assert not np.allclose(balanced.matrix, carbon_first.matrix)

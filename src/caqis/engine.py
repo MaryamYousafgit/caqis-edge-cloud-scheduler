@@ -65,6 +65,10 @@ def hybrid_schedule(
     max_sweeps: int = 2_000,
     cpu_quantum_cores: float = 0.25,
     memory_quantum_gb: float = 0.25,
+    carbon_weight: float = 0.6,
+    latency_weight: float = 0.25,
+    energy_weight: float = 0.15,
+    enable_pair_swaps: bool = True,
 ) -> SchedulePlan:
     """Run warm-started QUBO annealing, validate independently, and fall back."""
     started = perf_counter()
@@ -80,6 +84,9 @@ def hybrid_schedule(
             node_list,
             cpu_quantum_cores=cpu_quantum_cores,
             memory_quantum_gb=memory_quantum_gb,
+            carbon_weight=carbon_weight,
+            latency_weight=latency_weight,
+            energy_weight=energy_weight,
         )
         greedy_errors = validate_plan(greedy_plan, workload_list, node_list, carbon_signal)
         if greedy_errors:
@@ -101,6 +108,7 @@ def hybrid_schedule(
             max_sweeps=max_sweeps,
             cpu_quantum_cores=cpu_quantum_cores,
             memory_quantum_gb=memory_quantum_gb,
+            enable_pair_swaps=enable_pair_swaps,
             initial_bits=initial_bits,
         )
         candidate_plan = model.decode(bits, policy_name="caqis_feasible_qubo_annealing")

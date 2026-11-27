@@ -102,3 +102,7 @@ The 30-seed, 24-workload run is a pilot. It is not a final performance claim. Re
 ### Workload-intensity sensitivity runs
 
 The initial sensitivity sweep used 5 paired seeds at 12, 36, and 48 Azure VM requests; the 24-request primary pilot used 30 seeds. Outputs are `results/trace_driven_5seed_12workloads_2025.csv`, `results/trace_driven_5seed_36workloads_2025.csv`, and `results/trace_driven_5seed_48workloads_2025.csv`. These unequal seed counts are descriptive pilot evidence, not a balanced factorial experiment. Findings and fallback counts are recorded in `docs/trace-driven-pilot-findings.md`.
+
+## Optimizer objective and move-set ablation
+
+Objective-weight sensitivity and the paired 100-seed pairwise-swap ablation are documented in [docs/optimizer-ablation.md](optimizer-ablation.md). The runner exposes `--carbon-weight`, `--latency-weight`, `--energy-weight`, `--annealing-time-budget-s`, and `--disable-pair-swaps`. The default objective remains 0.60/0.25/0.15; the pair-swap move is enabled by default. The 100-seed ablation did not establish a statistically significant carbon improvement from pair swaps, so this move is retained as an experimental neighborhood rather than a proven improvement.

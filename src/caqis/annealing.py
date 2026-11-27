@@ -28,9 +28,7 @@ def simulated_annealing(
     if time_budget_s <= 0 or max_sweeps <= 0:
         raise ValueError("time budget and max_sweeps must be positive")
     start_temperature = (
-        max(2.0, model.penalty_weight * 2.0)
-        if initial_temperature is None
-        else initial_temperature
+        max(2.0, model.penalty_weight * 2.0) if initial_temperature is None else initial_temperature
     )
     if start_temperature <= 0 or final_temperature <= 0:
         raise ValueError("temperatures must be positive")
@@ -57,14 +55,11 @@ def simulated_annealing(
 
     for sweep in range(max_sweeps):
         fraction = sweep / max(1, max_sweeps - 1)
-        temperature = start_temperature * (
-            final_temperature / start_temperature
-        ) ** fraction
+        temperature = start_temperature * (final_temperature / start_temperature) ** fraction
         for index in rng.permutation(indices):
             bit = int(current[index])
             delta = (1 - 2 * bit) * (
-                matrix[index, index]
-                + 2.0 * (local_field[index] - matrix[index, index] * bit)
+                matrix[index, index] + 2.0 * (local_field[index] - matrix[index, index] * bit)
             )
             if delta <= 0 or rng.random() < np.exp(-delta / temperature):
                 flip = 1 - 2 * bit
@@ -94,6 +89,7 @@ def feasible_simulated_annealing(
     final_temperature: float = 0.001,
     cpu_quantum_cores: float = 0.25,
     memory_quantum_gb: float = 0.25,
+    enable_pair_swaps: bool = True,
 ) -> tuple[np.ndarray, float, float]:
     """Anneal over workload reassignment moves while preserving feasibility.
 
@@ -191,9 +187,7 @@ def feasible_simulated_annealing(
                 continue
             new_index = int(rng.choice(alternatives))
             old_node = (
-                model.candidate_by_index[old_index].node_id
-                if old_index is not None
-                else None
+                model.candidate_by_index[old_index].node_id if old_index is not None else None
             )
             new_node = model.candidate_by_index[new_index].node_id
             changed_nodes = {new_node}
@@ -208,8 +202,7 @@ def feasible_simulated_annealing(
             # ejection chain: relocate one blocker and insert the waiting job.
             if old_index is None:
                 target_overloaded = any(
-                    used_units(proposed, new_node, resource)
-                    > capacity_units(new_node, resource)
+                    used_units(proposed, new_node, resource) > capacity_units(new_node, resource)
                     for resource in ("cpu", "memory")
                 )
                 if target_overloaded:
@@ -254,7 +247,8 @@ def feasible_simulated_annealing(
                         resource_units(wid, resource)
                         for wid in options_by_workload
                         for chosen in [selected_index(proposed, wid)]
-                        if chosen is not None and model.candidate_by_index[chosen].node_id == node_id
+                        if chosen is not None
+                        and model.candidate_by_index[chosen].node_id == node_id
                     )
                     residual = capacity_units(node_id, resource) - used
                     if residual < 0 or residual > sum(1 << bit for bit, _ in indices):
@@ -280,6 +274,78 @@ def feasible_simulated_annealing(
                 if current_energy < best_energy - 1e-12:
                     best_energy = current_energy
                     best = current.copy()
+        # Pairwise node swaps let the search escape local minima where both
+        # destination nodes are full and no single-workload move is feasible.
+        if enable_pair_swaps and len(workload_ids) >= 2:
+            for _ in range(len(workload_ids)):
+                if perf_counter() - started >= time_budget_s:
+                    break
+                first_id, second_id = (
+                    str(value) for value in rng.choice(workload_ids, size=2, replace=False)
+                )
+                first_index = selected_index(current, first_id)
+                second_index = selected_index(current, second_id)
+                if first_index is None or second_index is None:
+                    continue
+                first_node = model.candidate_by_index[first_index].node_id
+                second_node = model.candidate_by_index[second_index].node_id
+                if first_node == second_node:
+                    continue
+                first_alternatives = [
+                    index
+                    for index in options_by_workload[first_id]
+                    if model.candidate_by_index[index].node_id == second_node
+                ]
+                second_alternatives = [
+                    index
+                    for index in options_by_workload[second_id]
+                    if model.candidate_by_index[index].node_id == first_node
+                ]
+                if not first_alternatives or not second_alternatives:
+                    continue
+                proposed = current.copy()
+                proposed[first_index] = 0
+                proposed[second_index] = 0
+                proposed[int(rng.choice(first_alternatives))] = 1
+                proposed[int(rng.choice(second_alternatives))] = 1
+                changed_nodes = {first_node, second_node}
+                feasible = True
+                for node_id in changed_nodes:
+                    for resource in ("cpu", "memory"):
+                        indices = slack_indices.get((node_id, resource), [])
+                        used = sum(
+                            resource_units(wid, resource)
+                            for wid in options_by_workload
+                            for chosen in [selected_index(proposed, wid)]
+                            if chosen is not None
+                            and model.candidate_by_index[chosen].node_id == node_id
+                        )
+                        residual = capacity_units(node_id, resource) - used
+                        if residual < 0 or residual > sum(1 << bit for bit, _ in indices):
+                            feasible = False
+                            break
+                        for bit, index in indices:
+                            proposed[index] = 1 if residual & (1 << bit) else 0
+                    if not feasible:
+                        break
+                if not feasible:
+                    continue
+                delta_vector = proposed.astype(np.int16) - current.astype(np.int16)
+                changed = np.flatnonzero(delta_vector)
+                delta = float(
+                    2.0 * np.dot(delta_vector[changed], local_field[changed])
+                    + delta_vector[changed]
+                    @ matrix[np.ix_(changed, changed)]
+                    @ delta_vector[changed]
+                )
+                if delta <= 0 or rng.random() < np.exp(-delta / temperature):
+                    current = proposed
+                    current_energy += delta
+                    local_field += matrix @ delta_vector
+                    if current_energy < best_energy - 1e-12:
+                        best_energy = current_energy
+                        best = current.copy()
+
         if perf_counter() - started >= time_budget_s:
             break
 

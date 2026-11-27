@@ -79,6 +79,9 @@ def build_qubo(
     cpu_quantum_cores: float = 0.25,
     memory_quantum_gb: float = 0.25,
     penalty_weight: float | None = None,
+    carbon_weight: float = 0.6,
+    latency_weight: float = 0.25,
+    energy_weight: float = 0.15,
 ) -> QuboModel:
     """Build assignment and per-node CPU/memory capacity penalties.
 
@@ -89,7 +92,12 @@ def build_qubo(
     if cpu_quantum_cores <= 0 or memory_quantum_gb <= 0:
         raise ValueError("resource quantization must be positive")
 
-    normalized = normalize_candidate_costs(candidates_by_workload)
+    normalized = normalize_candidate_costs(
+        candidates_by_workload,
+        carbon_weight=carbon_weight,
+        latency_weight=latency_weight,
+        energy_weight=energy_weight,
+    )
     candidate_by_index: dict[int, PlacementCandidate] = {}
     labels: list[str] = []
     workload_variables: dict[str, list[int]] = {}
