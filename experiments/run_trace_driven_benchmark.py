@@ -122,6 +122,7 @@ def run_trace_benchmark(
     energy_weight: float,
     annealing_time_budget_s: float,
     enable_pair_swaps: bool,
+    enable_three_way_moves: bool,
     enable_local_search: bool,
     local_search_time_budget_s: float,
     annealing_restarts: int,
@@ -184,6 +185,7 @@ def run_trace_benchmark(
                 latency_weight=latency_weight,
                 energy_weight=energy_weight,
                 enable_pair_swaps=enable_pair_swaps,
+                enable_three_way_moves=enable_three_way_moves,
                 enable_local_search=enable_local_search,
                 local_search_time_budget_s=local_search_time_budget_s,
                 annealing_restarts=annealing_restarts,
@@ -224,6 +226,7 @@ def run_trace_benchmark(
                     "objective_energy_weight": energy_weight,
                     "annealing_time_budget_s": annealing_time_budget_s,
                     "pair_swaps_enabled": enable_pair_swaps,
+                    "three_way_moves_enabled": enable_three_way_moves,
                     "local_search_enabled": enable_local_search,
                     "local_search_time_budget_s": local_search_time_budget_s,
                     "annealing_restarts": annealing_restarts,
@@ -250,6 +253,7 @@ def main() -> None:
     parser.add_argument("--energy-weight", type=float, default=0.15)
     parser.add_argument("--annealing-time-budget-s", type=float, default=0.5)
     parser.add_argument("--disable-pair-swaps", action="store_true")
+    parser.add_argument("--enable-three-way-moves", action="store_true")
     parser.add_argument("--disable-local-search", action="store_true")
     parser.add_argument("--local-search-time-budget-s", type=float, default=0.1)
     parser.add_argument("--annealing-restarts", type=int, default=1)
@@ -281,6 +285,7 @@ def main() -> None:
         energy_weight=args.energy_weight,
         annealing_time_budget_s=args.annealing_time_budget_s,
         enable_pair_swaps=not args.disable_pair_swaps,
+        enable_three_way_moves=args.enable_three_way_moves,
         enable_local_search=not args.disable_local_search,
         local_search_time_budget_s=args.local_search_time_budget_s,
         annealing_restarts=args.annealing_restarts,

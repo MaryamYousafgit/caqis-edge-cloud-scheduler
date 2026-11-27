@@ -96,3 +96,6 @@ The resource-quantization diagnostic and numerical-stability correction are docu
 
 
 Annealing restart sensitivity is reported in [docs/restart-sensitivity.md](docs/restart-sensitivity.md). Under a fixed 500 ms annealing budget, 2, 4, and 8 restarts did not significantly improve carbon over one restart in a paired 30-seed pilot; the default remains one restart.
+
+
+An optional three-workload coordinated-move neighborhood is available with `--enable-three-way-moves`. Its paired 30-seed pilot did not demonstrate a significant improvement, so it remains disabled by default; see [docs/multi-move-neighborhood.md](docs/multi-move-neighborhood.md).

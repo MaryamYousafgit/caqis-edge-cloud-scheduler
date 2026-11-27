@@ -274,6 +274,7 @@ def feasible_simulated_annealing(
     cpu_quantum_cores: float = 0.25,
     memory_quantum_gb: float = 0.25,
     enable_pair_swaps: bool = True,
+    enable_three_way_moves: bool = False,
 ) -> tuple[np.ndarray, float, float]:
     """Anneal over workload reassignment moves while preserving feasibility.
 
@@ -507,6 +508,62 @@ def feasible_simulated_annealing(
                         break
                 if not feasible:
                     continue
+                proposed_energy = model.energy(proposed)
+                delta = proposed_energy - current_energy
+                if delta <= 0 or rng.random() < np.exp(-delta / temperature):
+                    current = proposed
+                    current_energy = proposed_energy
+                    if current_energy < best_energy - 1e-12:
+                        best_energy = current_energy
+                        best = current.copy()
+
+        # Coordinated three-workload relocations can cross capacity barriers
+        # that cannot be traversed by a single move or a direct two-way swap.
+        if enable_three_way_moves and len(workload_ids) >= 3:
+            for _ in range(len(workload_ids)):
+                if perf_counter() - started >= time_budget_s:
+                    break
+                chosen_ids = [
+                    str(value) for value in rng.choice(workload_ids, size=3, replace=False)
+                ]
+                chosen_indices = [selected_index(current, wid) for wid in chosen_ids]
+                if any(index is None for index in chosen_indices):
+                    continue
+                alternatives_by_workload = [
+                    [index for index in options_by_workload[wid] if index != old_index]
+                    for wid, old_index in zip(chosen_ids, chosen_indices, strict=True)
+                ]
+                if any(not alternatives for alternatives in alternatives_by_workload):
+                    continue
+                proposed = current.copy()
+                changed_nodes: set[str] = set()
+                for old_index in chosen_indices:
+                    old_node = model.candidate_by_index[int(old_index)].node_id
+                    changed_nodes.add(old_node)
+                    proposed[int(old_index)] = 0
+                for alternatives in alternatives_by_workload:
+                    new_index = int(rng.choice(alternatives))
+                    new_node = model.candidate_by_index[new_index].node_id
+                    changed_nodes.add(new_node)
+                    proposed[new_index] = 1
+
+                feasible = True
+                for node_id in changed_nodes:
+                    for resource in ("cpu", "memory"):
+                        indices = slack_indices.get((node_id, resource), [])
+                        used = used_units(proposed, node_id, resource)
+                        residual = capacity_units(node_id, resource) - used
+                        represented = sum(1 << bit for bit, _ in indices)
+                        if residual < 0 or residual > represented:
+                            feasible = False
+                            break
+                        for bit, index in indices:
+                            proposed[index] = 1 if residual & (1 << bit) else 0
+                    if not feasible:
+                        break
+                if not feasible:
+                    continue
+
                 proposed_energy = model.energy(proposed)
                 delta = proposed_energy - current_energy
                 if delta <= 0 or rng.random() < np.exp(-delta / temperature):

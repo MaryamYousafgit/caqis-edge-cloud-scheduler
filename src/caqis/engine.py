@@ -69,6 +69,7 @@ def hybrid_schedule(
     latency_weight: float = 0.25,
     energy_weight: float = 0.15,
     enable_pair_swaps: bool = True,
+    enable_three_way_moves: bool = False,
     enable_local_search: bool = True,
     local_search_time_budget_s: float = 0.1,
     local_search_max_iterations: int = 20,
@@ -120,6 +121,7 @@ def hybrid_schedule(
                 cpu_quantum_cores=cpu_quantum_cores,
                 memory_quantum_gb=memory_quantum_gb,
                 enable_pair_swaps=enable_pair_swaps,
+                enable_three_way_moves=enable_three_way_moves,
                 initial_bits=initial_bits,
             )
             solver_ms += restart_ms

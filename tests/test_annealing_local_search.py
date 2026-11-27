@@ -1,4 +1,4 @@
-from caqis.annealing import deterministic_feasible_local_search
+from caqis.annealing import deterministic_feasible_local_search, feasible_simulated_annealing
 from caqis.candidates import build_candidates, validate_plan
 from caqis.engine import _encode_feasible_warm_start
 from caqis.models import CarbonSignal, EdgeNode, Workload
@@ -120,3 +120,38 @@ def test_local_search_finds_coordinated_relocation_not_direct_swap():
         "blocker": "c",
     }
     assert validate_plan(plan, workloads, nodes, signal) == []
+
+
+def test_three_way_neighborhood_preserves_feasibility_and_reproducibility():
+    model, workloads, nodes, signal, initial = make_problem()
+    first, first_energy, _ = feasible_simulated_annealing(
+        model,
+        workloads,
+        nodes,
+        initial_bits=initial,
+        seed=123,
+        time_budget_s=0.05,
+        max_sweeps=200,
+        cpu_quantum_cores=0.01,
+        memory_quantum_gb=0.01,
+        enable_three_way_moves=True,
+    )
+    second, second_energy, _ = feasible_simulated_annealing(
+        model,
+        workloads,
+        nodes,
+        initial_bits=initial,
+        seed=123,
+        time_budget_s=0.05,
+        max_sweeps=200,
+        cpu_quantum_cores=0.01,
+        memory_quantum_gb=0.01,
+        enable_three_way_moves=True,
+    )
+    plan = model.decode(first, policy_name="three-way-test")
+    assert first_energy <= model.energy(initial) + 1e-9
+    assert abs(model.energy(first) - first_energy) < 1e-9
+    assert (first == second).all()
+    assert first_energy == second_energy
+    assert validate_plan(plan, workloads, nodes, signal) == []
+    assert not plan.unassigned
