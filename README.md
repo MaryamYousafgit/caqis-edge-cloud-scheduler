@@ -99,3 +99,6 @@ Annealing restart sensitivity is reported in [docs/restart-sensitivity.md](docs/
 
 
 An optional three-workload coordinated-move neighborhood is available with `--enable-three-way-moves`. Its paired 30-seed pilot did not demonstrate a significant improvement, so it remains disabled by default; see [docs/multi-move-neighborhood.md](docs/multi-move-neighborhood.md).
+
+
+Annealing temperature is configurable through the trace benchmark CLI. The paired 30-seed temperature-sensitivity pilot found no evidence that changing the default initial temperature (0.08) improves carbon; see [docs/temperature-sensitivity.md](docs/temperature-sensitivity.md).

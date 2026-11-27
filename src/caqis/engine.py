@@ -74,6 +74,8 @@ def hybrid_schedule(
     local_search_time_budget_s: float = 0.1,
     local_search_max_iterations: int = 20,
     annealing_restarts: int = 1,
+    annealing_initial_temperature: float = 0.08,
+    annealing_final_temperature: float = 0.001,
 ) -> SchedulePlan:
     """Run warm-started QUBO annealing, validate independently, and fall back."""
     started = perf_counter()
@@ -118,6 +120,8 @@ def hybrid_schedule(
                 seed=seed + restart * 104729,
                 time_budget_s=restart_budget,
                 max_sweeps=max_sweeps,
+                initial_temperature=annealing_initial_temperature,
+                final_temperature=annealing_final_temperature,
                 cpu_quantum_cores=cpu_quantum_cores,
                 memory_quantum_gb=memory_quantum_gb,
                 enable_pair_swaps=enable_pair_swaps,
