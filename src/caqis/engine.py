@@ -8,7 +8,7 @@ from time import perf_counter
 
 import numpy as np
 
-from .annealing import feasible_simulated_annealing
+from .annealing import deterministic_feasible_local_search, feasible_simulated_annealing
 from .candidates import build_candidates, validate_plan
 from .models import CarbonSignal, EdgeNode, SchedulePlan, Workload
 from .policies import carbon_aware_greedy
@@ -69,6 +69,9 @@ def hybrid_schedule(
     latency_weight: float = 0.25,
     energy_weight: float = 0.15,
     enable_pair_swaps: bool = True,
+    enable_local_search: bool = True,
+    local_search_time_budget_s: float = 0.02,
+    local_search_max_iterations: int = 20,
 ) -> SchedulePlan:
     """Run warm-started QUBO annealing, validate independently, and fall back."""
     started = perf_counter()
@@ -111,6 +114,18 @@ def hybrid_schedule(
             enable_pair_swaps=enable_pair_swaps,
             initial_bits=initial_bits,
         )
+        if enable_local_search:
+            bits, objective, refinement_ms = deterministic_feasible_local_search(
+                model,
+                workload_list,
+                node_list,
+                initial_bits=bits,
+                cpu_quantum_cores=cpu_quantum_cores,
+                memory_quantum_gb=memory_quantum_gb,
+                max_iterations=local_search_max_iterations,
+                time_budget_s=local_search_time_budget_s,
+            )
+            solver_ms += refinement_ms
         candidate_plan = model.decode(bits, policy_name="caqis_feasible_qubo_annealing")
         candidate_plan.solver_objective = objective
         candidate_plan.solver_time_ms = solver_ms

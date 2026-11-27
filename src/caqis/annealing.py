@@ -76,6 +76,183 @@ def simulated_annealing(
     return best, float(best_energy), elapsed_ms
 
 
+def deterministic_feasible_local_search(
+    model: QuboModel,
+    workloads,
+    nodes,
+    *,
+    initial_bits: np.ndarray,
+    cpu_quantum_cores: float = 0.25,
+    memory_quantum_gb: float = 0.25,
+    max_iterations: int = 20,
+    time_budget_s: float = 0.02,
+) -> tuple[np.ndarray, float, float]:
+    """Polish a feasible assignment using deterministic best-improvement moves.
+
+    Each iteration exhaustively evaluates feasible single-workload relocations
+    and pairwise node exchanges, then applies the best strictly improving QUBO
+    move. Ties retain the first move in stable workload/node order.
+    """
+    from math import ceil, floor
+
+    if max_iterations < 0 or time_budget_s < 0:
+        raise ValueError("local-search limits cannot be negative")
+    if cpu_quantum_cores <= 0 or memory_quantum_gb <= 0:
+        raise ValueError("resource quantization must be positive")
+
+    started = perf_counter()
+    current = np.asarray(initial_bits, dtype=np.int8).copy()
+    if current.shape != (len(model.labels),) or not np.isin(current, (0, 1)).all():
+        raise ValueError("initial_bits must be a binary vector matching the QUBO")
+
+    workload_map = {item.workload_id: item for item in workloads}
+    node_map = {item.node_id: item for item in nodes}
+    options: dict[str, dict[str, int]] = {}
+    for index, candidate in model.candidate_by_index.items():
+        options.setdefault(candidate.workload_id, {})[candidate.node_id] = index
+    workload_ids = sorted(options)
+    node_ids = sorted(node_map)
+    slack: dict[tuple[str, str], list[tuple[int, int]]] = {}
+    for index, label in enumerate(model.labels):
+        if label.startswith("slack:"):
+            _, node_id, resource, bit_text = label.split(":")
+            slack.setdefault((node_id, resource), []).append((int(bit_text), index))
+
+    def units(workload_id: str, resource: str) -> int:
+        item = workload_map[workload_id]
+        quantum = cpu_quantum_cores if resource == "cpu" else memory_quantum_gb
+        value = item.cpu_cores if resource == "cpu" else item.memory_gb
+        return ceil(value / quantum - 1e-10)
+
+    def capacity(node_id: str, resource: str) -> int:
+        item = node_map[node_id]
+        quantum = cpu_quantum_cores if resource == "cpu" else memory_quantum_gb
+        value = item.cpu_cores if resource == "cpu" else item.memory_gb
+        return floor(value / quantum + 1e-10)
+
+    def selected(state: np.ndarray, workload_id: str) -> int | None:
+        chosen = [index for index in options.get(workload_id, {}).values() if state[index]]
+        if len(chosen) > 1:
+            raise ValueError(f"multiple assignments for {workload_id}")
+        return chosen[0] if chosen else None
+
+    def rebuild_slack(state: np.ndarray, affected: set[str]) -> bool:
+        for node_id in affected:
+            for resource in ("cpu", "memory"):
+                used = sum(
+                    units(wid, resource)
+                    for wid in workload_ids
+                    for index in [selected(state, wid)]
+                    if index is not None and model.candidate_by_index[index].node_id == node_id
+                )
+                residual = capacity(node_id, resource) - used
+                indices = slack.get((node_id, resource), [])
+                represented = sum(1 << bit for bit, _ in indices)
+                if residual < 0 or residual > represented:
+                    return False
+                if sum(1 << bit for bit, _ in indices if residual & (1 << bit)) != residual:
+                    return False
+                for bit, index in indices:
+                    state[index] = 1 if residual & (1 << bit) else 0
+        return True
+
+    # Reject malformed/infeasible input instead of silently repairing it.
+    for wid in workload_ids:
+        selected(current, wid)
+    if not rebuild_slack(current, set(node_ids)):
+        raise ValueError("initial local-search state is infeasible")
+
+    matrix = model.matrix
+    current_energy = model.energy(current)
+    local_field = matrix @ current
+
+    def evaluate(assignments: dict[str, str]):
+        proposed = current.copy()
+        affected: set[str] = set()
+        for wid, destination in assignments.items():
+            old_index = selected(current, wid)
+            new_index = options.get(wid, {}).get(destination)
+            if new_index is None:
+                return None
+            if old_index is not None:
+                affected.add(model.candidate_by_index[old_index].node_id)
+                proposed[old_index] = 0
+            affected.add(destination)
+            proposed[new_index] = 1
+        if not rebuild_slack(proposed, affected):
+            return None
+        difference = proposed.astype(np.int16) - current.astype(np.int16)
+        changed = np.flatnonzero(difference)
+        if not len(changed):
+            return None
+        delta = float(
+            2.0 * np.dot(difference[changed], local_field[changed])
+            + difference[changed] @ matrix[np.ix_(changed, changed)] @ difference[changed]
+        )
+        return proposed, delta, changed, difference
+
+    iterations = 0
+    while iterations < max_iterations and perf_counter() - started < time_budget_s:
+        best_move = None
+        best_delta = -1e-12
+
+        # Stable first-improvement tie-breaking, but choose the globally best
+        # move in the neighborhood (best-improvement descent).
+        budget_exhausted = False
+        for wid in workload_ids:
+            if perf_counter() - started >= time_budget_s:
+                budget_exhausted = True
+                break
+            old = selected(current, wid)
+            if old is None:
+                continue
+            old_node = model.candidate_by_index[old].node_id
+            for destination in sorted(options[wid]):
+                if destination == old_node:
+                    continue
+                result = evaluate({wid: destination})
+                if result is not None and result[1] < best_delta:
+                    best_delta = result[1]
+                    best_move = result
+
+        assigned = [(wid, selected(current, wid)) for wid in workload_ids]
+        for position, (first_id, first_index) in enumerate(assigned):
+            if perf_counter() - started >= time_budget_s:
+                budget_exhausted = True
+                break
+            if first_index is None:
+                continue
+            first_node = model.candidate_by_index[first_index].node_id
+            for second_id, second_index in assigned[position + 1 :]:
+                if perf_counter() - started >= time_budget_s:
+                    budget_exhausted = True
+                    break
+                if second_index is None:
+                    continue
+                second_node = model.candidate_by_index[second_index].node_id
+                if first_node == second_node:
+                    continue
+                if second_node not in options[first_id] or first_node not in options[second_id]:
+                    continue
+                result = evaluate({first_id: second_node, second_id: first_node})
+                if result is not None and result[1] < best_delta:
+                    best_delta = result[1]
+                    best_move = result
+
+        if best_move is None:
+            break
+        current, delta, changed, difference = best_move
+        current_energy += delta
+        local_field += matrix[:, changed] @ difference[changed]
+        iterations += 1
+        if budget_exhausted:
+            break
+
+    energy = model.energy(current)
+    elapsed_ms = (perf_counter() - started) * 1000.0
+    return current, float(energy), elapsed_ms
+
+
 def feasible_simulated_annealing(
     model: QuboModel,
     workloads,

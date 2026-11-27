@@ -122,6 +122,8 @@ def run_trace_benchmark(
     energy_weight: float,
     annealing_time_budget_s: float,
     enable_pair_swaps: bool,
+    enable_local_search: bool,
+    local_search_time_budget_s: float,
     trace_path: Path,
     carbon_path: Path,
 ) -> pd.DataFrame:
@@ -179,6 +181,8 @@ def run_trace_benchmark(
                 latency_weight=latency_weight,
                 energy_weight=energy_weight,
                 enable_pair_swaps=enable_pair_swaps,
+                enable_local_search=enable_local_search,
+                local_search_time_budget_s=local_search_time_budget_s,
             ),
             milp_reference(
                 workloads,
@@ -216,6 +220,8 @@ def run_trace_benchmark(
                     "objective_energy_weight": energy_weight,
                     "annealing_time_budget_s": annealing_time_budget_s,
                     "pair_swaps_enabled": enable_pair_swaps,
+                    "local_search_enabled": enable_local_search,
+                    "local_search_time_budget_s": local_search_time_budget_s,
                     "workloads_sampled": workload_count,
                 }
             )
@@ -237,6 +243,8 @@ def main() -> None:
     parser.add_argument("--energy-weight", type=float, default=0.15)
     parser.add_argument("--annealing-time-budget-s", type=float, default=0.5)
     parser.add_argument("--disable-pair-swaps", action="store_true")
+    parser.add_argument("--disable-local-search", action="store_true")
+    parser.add_argument("--local-search-time-budget-s", type=float, default=0.02)
     parser.add_argument(
         "--trace",
         type=Path,
@@ -262,6 +270,8 @@ def main() -> None:
         energy_weight=args.energy_weight,
         annealing_time_budget_s=args.annealing_time_budget_s,
         enable_pair_swaps=not args.disable_pair_swaps,
+        enable_local_search=not args.disable_local_search,
+        local_search_time_budget_s=args.local_search_time_budget_s,
         trace_path=args.trace,
         carbon_path=args.carbon,
     )

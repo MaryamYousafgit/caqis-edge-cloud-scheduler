@@ -106,3 +106,7 @@ The initial sensitivity sweep used 5 paired seeds at 12, 36, and 48 Azure VM req
 ## Optimizer objective and move-set ablation
 
 Objective-weight sensitivity and the paired 100-seed pairwise-swap ablation are documented in [docs/optimizer-ablation.md](optimizer-ablation.md). The runner exposes `--carbon-weight`, `--latency-weight`, `--energy-weight`, `--annealing-time-budget-s`, and `--disable-pair-swaps`. The default objective remains 0.60/0.25/0.15; the pair-swap move is enabled by default. The 100-seed ablation did not establish a statistically significant carbon improvement from pair swaps, so this move is retained as an experimental neighborhood rather than a proven improvement.
+
+## Deterministic local-search refinement
+
+The deterministic feasible local-search refinement and paired 100-seed comparison are documented in [docs/local-search-refinement.md](local-search-refinement.md). The runner exposes `--disable-local-search` and `--local-search-time-budget-s`; the default refinement budget is 20 ms. In the paired 100-seed test, the 20 ms refinement reduced mean estimated carbon per completed workload by approximately 0.49% (Wilcoxon p=0.000495) at an average decision-time cost of about 18 ms. The 10 ms budget did not establish a carbon improvement. The refinement remains optional and does not make CA-QIS outperform GA or MILP.
