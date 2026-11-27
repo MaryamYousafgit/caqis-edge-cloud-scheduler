@@ -1,0 +1,123 @@
+"""Hybrid CA-QIS policy: QUBO search with independent validation and fallback."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from math import ceil, floor
+from time import perf_counter
+
+import numpy as np
+
+from .annealing import simulated_annealing
+from .candidates import build_candidates, validate_plan
+from .models import CarbonSignal, EdgeNode, SchedulePlan, Workload
+from .policies import carbon_aware_greedy
+from .qubo import QuboModel, build_qubo
+
+
+def _encode_feasible_warm_start(
+    model: QuboModel,
+    plan: SchedulePlan,
+    workloads: list[Workload],
+    nodes: list[EdgeNode],
+    cpu_quantum_cores: float = 0.25,
+    memory_quantum_gb: float = 0.25,
+) -> np.ndarray:
+    """Encode a validated classical plan, including binary capacity slack bits."""
+    bits = np.zeros(len(model.labels), dtype=np.int8)
+    selected = {(item.workload_id, item.node_id) for item in plan.placements}
+    for index, candidate in model.candidate_by_index.items():
+        if (candidate.workload_id, candidate.node_id) in selected:
+            bits[index] = 1
+
+    workload_map = {item.workload_id: item for item in workloads}
+    node_map = {item.node_id: item for item in nodes}
+    for node_id, node in node_map.items():
+        for resource, quantum, capacity, attribute in (
+            ("cpu", cpu_quantum_cores, node.cpu_cores, "cpu_cores"),
+            ("memory", memory_quantum_gb, node.memory_gb, "memory_gb"),
+        ):
+            capacity_units = floor(capacity / quantum + 1e-10)
+            used_units = sum(
+                ceil(getattr(workload_map[item.workload_id], attribute) / quantum - 1e-10)
+                for item in plan.placements
+                if item.node_id == node_id
+            )
+            slack = capacity_units - used_units
+            if slack < 0:
+                raise ValueError(f"warm start exceeds quantized {resource} capacity on {node_id}")
+            for index, label in enumerate(model.labels):
+                prefix = f"slack:{node_id}:{resource}:"
+                if label.startswith(prefix):
+                    bit = int(label[len(prefix):])
+                    if slack & (1 << bit):
+                        bits[index] = 1
+    return bits
+
+
+def hybrid_schedule(
+    workloads: Iterable[Workload],
+    nodes: Iterable[EdgeNode],
+    carbon_signal: CarbonSignal,
+    *,
+    seed: int = 42,
+    time_budget_s: float = 0.25,
+    max_sweeps: int = 2_000,
+) -> SchedulePlan:
+    """Run warm-started QUBO annealing, validate independently, and fall back."""
+    started = perf_counter()
+    workload_list = list(workloads)
+    node_list = list(nodes)
+    candidates = build_candidates(workload_list, node_list, carbon_signal)
+    greedy_plan = carbon_aware_greedy(workload_list, node_list, carbon_signal)
+
+    try:
+        model = build_qubo(candidates, workload_list, node_list)
+        initial_bits = None
+        greedy_errors = validate_plan(greedy_plan, workload_list, node_list, carbon_signal)
+        feasible_unassigned = [
+            workload_id
+            for workload_id, options in candidates.items()
+            if options and workload_id in greedy_plan.unassigned
+        ]
+        if not greedy_errors and not feasible_unassigned:
+            initial_bits = _encode_feasible_warm_start(
+                model, greedy_plan, workload_list, node_list
+            )
+
+        bits, objective, solver_ms = simulated_annealing(
+            model,
+            seed=seed,
+            time_budget_s=time_budget_s,
+            max_sweeps=max_sweeps,
+            initial_bits=initial_bits,
+        )
+        candidate_plan = model.decode(bits, policy_name="caqis_simulated_annealing")
+        candidate_plan.solver_objective = objective
+        candidate_plan.solver_time_ms = solver_ms
+        candidate_plan.decision_time_ms = (perf_counter() - started) * 1000.0
+
+        errors = validate_plan(candidate_plan, workload_list, node_list, carbon_signal)
+        feasible_but_unassigned = [
+            workload_id
+            for workload_id, options in candidates.items()
+            if options and workload_id in candidate_plan.unassigned
+        ]
+        if errors or feasible_but_unassigned:
+            reason = "; ".join(errors) if errors else (
+                "optimizer left feasible workloads unassigned: "
+                + ", ".join(feasible_but_unassigned)
+            )
+            raise ValueError(reason)
+
+        return candidate_plan
+
+    except (ValueError, FloatingPointError, OverflowError) as exc:
+        fallback = greedy_plan
+        fallback.policy_name = "caqis_classical_fallback"
+        fallback.fallback_reason = str(exc)
+        fallback.decision_time_ms = (perf_counter() - started) * 1000.0
+        errors = validate_plan(fallback, workload_list, node_list, carbon_signal)
+        if errors:
+            raise RuntimeError(f"classical fallback produced an invalid plan: {errors}") from exc
+        return fallback

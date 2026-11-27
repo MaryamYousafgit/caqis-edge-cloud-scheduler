@@ -1,0 +1,65 @@
+import itertools
+
+import numpy as np
+
+from caqis.annealing import simulated_annealing
+from caqis.candidates import build_candidates, validate_plan
+from caqis.models import CarbonSignal, EdgeNode, Workload
+from caqis.qubo import build_qubo
+
+
+def small_problem():
+    workloads = [
+        Workload("w1", 1.0, 1.0, 5.0, {"n1": 1.0, "n2": 2.0}),
+        Workload("w2", 1.0, 1.0, 5.0, {"n1": 1.0, "n2": 2.0}),
+    ]
+    nodes = [
+        EdgeNode("n1", "a", 1.0, 1.0, 5.0, 20.0),
+        EdgeNode("n2", "b", 2.0, 2.0, 8.0, 30.0),
+    ]
+    carbon = CarbonSignal({"a": 500.0, "b": 100.0})
+    return workloads, nodes, carbon
+
+
+def test_qubo_matrix_is_symmetric_and_finite():
+    workloads, nodes, carbon = small_problem()
+    candidates = build_candidates(workloads, nodes, carbon)
+    model = build_qubo(candidates, workloads, nodes)
+    assert model.matrix.shape[0] == len(model.labels)
+    assert np.allclose(model.matrix, model.matrix.T)
+    assert np.isfinite(model.matrix).all()
+
+
+def test_exhaustive_qubo_minimum_decodes_to_feasible_plan():
+    workloads, nodes, carbon = small_problem()
+    candidates = build_candidates(workloads, nodes, carbon)
+    model = build_qubo(candidates, workloads, nodes)
+    assert len(model.labels) <= 24
+    states = (
+        np.asarray(bits, dtype=np.int8)
+        for bits in itertools.product((0, 1), repeat=len(model.labels))
+    )
+    best = min(states, key=model.energy)
+    plan = model.decode(best)
+    assigned = {item.workload_id for item in plan.placements}
+    assert assigned == {"w1", "w2"}
+    assert validate_plan(plan, workloads, nodes, carbon) == []
+
+
+def test_annealing_is_reproducible_for_fixed_seed():
+    workloads, nodes, carbon = small_problem()
+    model = build_qubo(build_candidates(workloads, nodes, carbon), workloads, nodes)
+    first, first_energy, _ = simulated_annealing(model, seed=7, max_sweeps=50)
+    second, second_energy, _ = simulated_annealing(model, seed=7, max_sweeps=50)
+    assert np.array_equal(first, second)
+    assert first_energy == second_energy
+
+
+def test_annealing_candidate_is_validated_before_use():
+    workloads, nodes, carbon = small_problem()
+    model = build_qubo(build_candidates(workloads, nodes, carbon), workloads, nodes)
+    bits, _, _ = simulated_annealing(
+        model, seed=11, time_budget_s=1.0, max_sweeps=500
+    )
+    plan = model.decode(bits)
+    assert validate_plan(plan, workloads, nodes, carbon) == []
