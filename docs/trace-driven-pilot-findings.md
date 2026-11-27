@@ -77,3 +77,15 @@ The workload sweep outputs are local, ignored result files:
 - `results/trace_driven_5seed_48workloads_2025.csv`
 
 All values remain model-based estimates. The 5-seed sweep cells are descriptive pilot evidence only.
+
+
+For completeness, the carbon-per-completed-workload means for the two carbon-agnostic baselines in the workload sweep were:
+
+| Workloads | Round Robin (gCO2e) | Minimum Completion Time (gCO2e) |
+|---:|---:|---:|
+| 12 | 0.0008221 | 0.0006488 |
+| 24 | 0.0006740 | 0.0005790 |
+| 36 | 0.0006319 | 0.0005567 |
+| 48 | 0.0004665 | 0.0004668 |
+
+At 48 workloads, the hybrid's mean carbon per completed workload (0.0005026 gCO2e) was higher than both Round Robin and Minimum Completion Time in this five-seed stress cell, as well as higher than GA and MILP. This reinforces that the current hybrid does not dominate all baselines as load increases.
