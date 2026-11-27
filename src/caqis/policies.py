@@ -46,8 +46,7 @@ def _schedule(
             plan.unassigned[workload.workload_id] = "no individually feasible node"
             continue
         feasible = [
-            item for item in options
-            if _fits(item, workload, nodes_by_id, cpu_used, memory_used)
+            item for item in options if _fits(item, workload, nodes_by_id, cpu_used, memory_used)
         ]
         if not feasible:
             plan.unassigned[workload.workload_id] = "aggregate node capacity exhausted"
@@ -59,6 +58,7 @@ def _schedule(
         memory_used[selected.node_id] += workload.memory_gb
         rotation = (rotation + 1) % max(1, len(node_list))
 
+    plan.solver_objective = sum(item.normalized_cost for item in plan.placements)
     plan.decision_time_ms = (perf_counter() - started) * 1000.0
     return plan
 
@@ -114,7 +114,5 @@ def carbon_aware_greedy(
         workloads,
         nodes,
         carbon_signal,
-        lambda options, _: min(
-            options, key=lambda item: (item.normalized_cost, item.node_id)
-        ),
+        lambda options, _: min(options, key=lambda item: (item.normalized_cost, item.node_id)),
     )

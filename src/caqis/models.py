@@ -58,9 +58,7 @@ class CarbonSignal:
 
     intensity_gco2_kwh_by_region: Mapping[str, float]
     source: str = "synthetic"
-    timestamp_utc: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    timestamp_utc: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
     def __post_init__(self) -> None:
         if any(value < 0 for value in self.intensity_gco2_kwh_by_region.values()):
@@ -89,6 +87,7 @@ class SchedulePlan:
     decision_time_ms: float = 0.0
     solver_energy_j: float | None = None
     solver_objective: float | None = None
+    qubo_energy: float | None = None
     solver_time_ms: float | None = None
     fallback_reason: str | None = None
 

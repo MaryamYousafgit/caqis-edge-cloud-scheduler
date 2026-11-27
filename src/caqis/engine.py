@@ -70,8 +70,9 @@ def hybrid_schedule(
     energy_weight: float = 0.15,
     enable_pair_swaps: bool = True,
     enable_local_search: bool = True,
-    local_search_time_budget_s: float = 0.02,
+    local_search_time_budget_s: float = 0.1,
     local_search_max_iterations: int = 20,
+    annealing_restarts: int = 1,
 ) -> SchedulePlan:
     """Run warm-started QUBO annealing, validate independently, and fall back."""
     started = perf_counter()
@@ -102,18 +103,29 @@ def hybrid_schedule(
             cpu_quantum_cores=cpu_quantum_cores,
             memory_quantum_gb=memory_quantum_gb,
         )
-        bits, objective, solver_ms = feasible_simulated_annealing(
-            model,
-            workload_list,
-            node_list,
-            seed=seed,
-            time_budget_s=time_budget_s,
-            max_sweeps=max_sweeps,
-            cpu_quantum_cores=cpu_quantum_cores,
-            memory_quantum_gb=memory_quantum_gb,
-            enable_pair_swaps=enable_pair_swaps,
-            initial_bits=initial_bits,
-        )
+        if annealing_restarts < 1:
+            raise ValueError("annealing_restarts must be at least one")
+        bits = initial_bits.copy()
+        objective = model.energy(bits)
+        solver_ms = 0.0
+        restart_budget = time_budget_s / annealing_restarts
+        for restart in range(annealing_restarts):
+            restart_bits, restart_objective, restart_ms = feasible_simulated_annealing(
+                model,
+                workload_list,
+                node_list,
+                seed=seed + restart * 104729,
+                time_budget_s=restart_budget,
+                max_sweeps=max_sweeps,
+                cpu_quantum_cores=cpu_quantum_cores,
+                memory_quantum_gb=memory_quantum_gb,
+                enable_pair_swaps=enable_pair_swaps,
+                initial_bits=initial_bits,
+            )
+            solver_ms += restart_ms
+            if restart_objective < objective - 1e-12:
+                bits = restart_bits
+                objective = restart_objective
         if enable_local_search:
             bits, objective, refinement_ms = deterministic_feasible_local_search(
                 model,
@@ -127,7 +139,10 @@ def hybrid_schedule(
             )
             solver_ms += refinement_ms
         candidate_plan = model.decode(bits, policy_name="caqis_feasible_qubo_annealing")
-        candidate_plan.solver_objective = objective
+        candidate_plan.solver_objective = sum(
+            placement.normalized_cost for placement in candidate_plan.placements
+        )
+        candidate_plan.qubo_energy = objective
         candidate_plan.solver_time_ms = solver_ms
         candidate_plan.decision_time_ms = (perf_counter() - started) * 1000.0
 

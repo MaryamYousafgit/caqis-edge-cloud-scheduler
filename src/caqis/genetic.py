@@ -37,7 +37,9 @@ def genetic_algorithm(
     if not any(options):
         plan = SchedulePlan(
             policy_name="genetic_algorithm",
-            unassigned={item.workload_id: "no individually feasible node" for item in ordered_workloads},
+            unassigned={
+                item.workload_id: "no individually feasible node" for item in ordered_workloads
+            },
         )
         plan.decision_time_ms = (perf_counter() - started) * 1000.0
         return plan
@@ -61,9 +63,7 @@ def genetic_algorithm(
         for node_id, node in node_map.items():
             cpu_over = max(0.0, cpu_used[node_id] - node.cpu_cores)
             memory_over = max(0.0, memory_used[node_id] - node.memory_gb)
-            total += penalty * (
-                cpu_over / node.cpu_cores + memory_over / node.memory_gb
-            )
+            total += penalty * (cpu_over / node.cpu_cores + memory_over / node.memory_gb)
         return total
 
     def decode(genome: np.ndarray) -> SchedulePlan:
@@ -119,6 +119,7 @@ def genetic_algorithm(
 
     best = min(population, key=score)
     plan = decode(best)
+    plan.solver_objective = sum(item.normalized_cost for item in plan.placements)
     errors = validate_plan(plan, ordered_workloads, nodes, carbon_signal)
     if errors:
         fallback = greedy

@@ -19,9 +19,7 @@ def summarize_plan(
     workload_map = {item.workload_id: item for item in workload_list}
     node_map = {item.node_id: item for item in node_list}
     completed = len(plan.placements)
-    latencies = np.array(
-        [item.completion_latency_ms for item in plan.placements], dtype=float
-    )
+    latencies = np.array([item.completion_latency_ms for item in plan.placements], dtype=float)
     max_completion_s = float(latencies.max() / 1000.0) if len(latencies) else 0.0
     cpu_utilization = []
     memory_utilization = []
@@ -32,12 +30,8 @@ def summarize_plan(
             for item in plan.placements
             if item.node_id == node_id and item.workload_id in workload_map
         ]
-        cpu_utilization.append(
-            sum(item.cpu_cores for item in assigned) / node.cpu_cores
-        )
-        memory_utilization.append(
-            sum(item.memory_gb for item in assigned) / node.memory_gb
-        )
+        cpu_utilization.append(sum(item.cpu_cores for item in assigned) / node.cpu_cores)
+        memory_utilization.append(sum(item.memory_gb for item in assigned) / node.memory_gb)
 
     return {
         "policy": plan.policy_name,
@@ -57,13 +51,14 @@ def summarize_plan(
         "batch_throughput_workloads_per_s": (
             completed / max_completion_s if max_completion_s > 0 else 0.0
         ),
-        "mean_node_cpu_utilization": (
-            float(np.mean(cpu_utilization)) if cpu_utilization else 0.0
-        ),
+        "mean_node_cpu_utilization": (float(np.mean(cpu_utilization)) if cpu_utilization else 0.0),
         "mean_node_memory_utilization": (
             float(np.mean(memory_utilization)) if memory_utilization else 0.0
         ),
         "decision_time_ms": plan.decision_time_ms,
+        "solver_objective": plan.solver_objective,
+        "normalized_placement_objective": sum(item.normalized_cost for item in plan.placements),
+        "qubo_energy": plan.qubo_energy,
         "solver_time_ms": plan.solver_time_ms,
         "solver_energy_j_measured": plan.solver_energy_j,
         "fallback_reason": plan.fallback_reason,

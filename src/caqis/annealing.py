@@ -224,20 +224,38 @@ def deterministic_feasible_local_search(
                 continue
             first_node = model.candidate_by_index[first_index].node_id
             for second_id, second_index in assigned[position + 1 :]:
-                if perf_counter() - started >= time_budget_s:
-                    budget_exhausted = True
-                    break
                 if second_index is None:
                     continue
                 second_node = model.candidate_by_index[second_index].node_id
                 if first_node == second_node:
                     continue
-                if second_node not in options[first_id] or first_node not in options[second_id]:
-                    continue
-                result = evaluate({first_id: second_node, second_id: first_node})
-                if result is not None and result[1] < best_delta:
-                    best_delta = result[1]
-                    best_move = result
+                for first_destination in sorted(options[first_id]):
+                    if first_destination == first_node:
+                        continue
+                    for second_destination in sorted(options[second_id]):
+                        if perf_counter() - started >= time_budget_s:
+                            budget_exhausted = True
+                            break
+                        if second_destination == second_node:
+                            continue
+                        # Evaluate coordinated two-workload relocations, not
+                        # only direct swaps. This includes ejection-chain moves
+                        # where one job vacates a node for another job.
+                        result = evaluate(
+                            {
+                                first_id: first_destination,
+                                second_id: second_destination,
+                            }
+                        )
+                        if result is not None and result[1] < best_delta:
+                            best_delta = result[1]
+                            best_move = result
+                    if budget_exhausted:
+                        break
+                if budget_exhausted:
+                    break
+            if budget_exhausted:
+                break
 
         if best_move is None:
             break

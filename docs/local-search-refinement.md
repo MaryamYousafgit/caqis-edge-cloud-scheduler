@@ -91,3 +91,54 @@ Reference condition (no deterministic refinement):
 .venv\Scripts\python.exe experiments\run_trace_driven_benchmark.py --seeds 100 --workloads 24 --carbon-weight 0.6 --latency-weight 0.25 --energy-weight 0.15 --annealing-time-budget-s 0.5 --local-search-time-budget-s 0.02 --output results\trace_driven_100seed_2025_local_search_on_strictbudget.csv
 
 CSV outputs are local and excluded from Git. Aggregate results and the protocol are documented here for reproducibility.
+
+
+## Extended neighborhood and 100-seed confirmation
+
+The refinement neighborhood was extended beyond direct pairwise swaps. For each pair of assigned workloads currently placed on different source nodes, it now considers feasible coordinated relocations to any pair of candidate destination nodes. This includes ejection-chain-style moves in which one workload vacates a node for another without requiring the two workloads to exchange nodes directly. Capacity slack is rebuilt exactly for the affected nodes, and the final scheduler validation remains independent.
+
+A 30-seed pilot compared the generalized neighborhood at 20 ms and 100 ms. The 100 ms budget reduced mean estimated carbon per completed workload from 0.000224577 to 0.000222000 gCO2e (paired mean difference -2.576e-6; 95% CI [-4.788e-6, -0.365e-6]; Wilcoxon p=0.0109) and reduced the normalized placement objective by 0.00574. Mean decision time increased by 37.69 ms. This pilot motivated a larger paired confirmation.
+
+### Paired 100-seed confirmation
+
+The generalized two-workload neighborhood with a 100 ms refinement budget was compared against the earlier direct-swap neighborhood with a 20 ms budget. Both used the same 100 seeds, workloads, carbon snapshots, 500 ms annealing budget, objective weights and trace sample.
+
+| Configuration | Mean estimated carbon/workload (gCO2e) | Mean normalized placement objective | Mean decision time (ms) | Completion |
+|---|---:|---:|---:|---:|
+| Earlier direct-swap, 20 ms | 0.000207859 | ? | 534.80 | 99.833% |
+| Generalized two-workload relocation, 100 ms | 0.000206833 | 2.392608 | 563.34 | 99.833% |
+
+The paired carbon difference (new minus earlier) was -1.025e-6 gCO2e per completed workload, approximately a 0.49% reduction. Its 95% paired t confidence interval was [-1.731e-6, -0.319e-6], and the two-sided Wilcoxon p-value was 0.000140. Across the 100 seeds, carbon was lower in 18, unchanged in 80, and higher in 2.
+
+Mean decision time increased by 28.54 ms (95% CI [20.61, 36.47] ms). Completion rate was unchanged. Mean p95 completion latency changed by -0.029 ms (95% CI [-0.087, +0.029] ms), which is not a meaningful latency effect. The 100 ms budget is a stopping target, not a hard real-time guarantee.
+
+### Remaining gap against GA and MILP
+
+In the same 100-seed run, the mean normalized placement objectives were:
+
+| Policy | Mean normalized placement objective | Estimated carbon/workload (gCO2e) | Decision time (ms) |
+|---|---:|---:|---:|
+| MILP reference | 2.355012 | 0.000174694 | 9.53 |
+| Genetic Algorithm | 2.358681 | 0.000176967 | 233.60 |
+| CA-QIS, generalized local refinement | 2.392608 | 0.000206833 | 563.34 |
+| Carbon-Aware Greedy | 2.594261 | 0.000302256 | 0.93 |
+
+The paired normalized-objective gap for CA-QIS was +0.033927 versus GA (95% CI [+0.011802, +0.056052], Wilcoxon p=3.38e-7) and +0.037596 versus MILP (95% CI [+0.014412, +0.060780], Wilcoxon p=1.65e-8). CA-QIS remained better than the greedy policy but did not catch GA or MILP. The new refinement is an incremental improvement, not a claim of optimizer superiority.
+
+### Multiple-restart control
+
+A separate 30-seed test divided the same 500 ms annealing budget across three independent 166.7 ms restarts, each initialized from the same validated greedy assignment, and retained the best feasible QUBO state. Compared with one 500 ms restart, the carbon difference was -7.67e-7 gCO2e/workload (95% CI [-2.229e-6, +0.695e-6], Wilcoxon p=0.374); decision time increased by 8.04 ms. This did not establish a benefit, so the default remains one restart.
+
+### Objective reporting correction
+
+The QUBO energy includes penalty terms whose constant offsets are omitted during QUBO construction. Its raw value can therefore be negative and is not directly comparable with the MILP objective. The implementation now reports:
+- normalized placement objective / solver objective: sum of normalized candidate costs for the actual selected placements, comparable across policies.
+- QUBO energy: raw QUBO energy, useful only for comparing states under the same QUBO model.
+
+This distinction prevents an invalid comparison between a QUBO energy value and a MILP linear objective.
+
+### Updated recommended configuration
+
+The benchmark runner and hybrid scheduler now default to a 100 ms local-refinement budget and one annealing restart. Reproduce the extended 100-seed run with:
+
+.venv\Scripts\python.exe experiments\run_trace_driven_benchmark.py --seeds 100 --workloads 24 --carbon-weight 0.6 --latency-weight 0.25 --energy-weight 0.15 --annealing-time-budget-s 0.5 --local-search-time-budget-s 0.1 --annealing-restarts 1 --output results\trace_driven_100seed_2025_two_relocation_100ms.csv

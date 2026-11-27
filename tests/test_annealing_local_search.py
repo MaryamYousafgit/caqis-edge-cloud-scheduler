@@ -70,3 +70,53 @@ def test_local_search_is_deterministic_for_identical_input():
     )
     assert (first == second).all()
     assert first_energy == second_energy
+
+
+def test_local_search_finds_coordinated_relocation_not_direct_swap():
+    from caqis.models import SchedulePlan
+
+    workloads = [
+        Workload("flex", 1.0, 1.0, 10.0, {"a": 1.0, "b": 1.0}),
+        Workload("blocker", 1.0, 1.0, 10.0, {"b": 1.0, "c": 1.0}),
+    ]
+    nodes = [
+        EdgeNode("a", "dirty", 1.0, 1.0, 5.0, 20.0),
+        EdgeNode("b", "clean", 1.0, 1.0, 5.0, 20.0),
+        EdgeNode("c", "mid", 1.0, 1.0, 5.0, 20.0),
+    ]
+    signal = CarbonSignal({"dirty": 500.0, "clean": 100.0, "mid": 200.0})
+    raw = build_candidates(workloads, nodes, signal)
+    initial_plan = SchedulePlan(
+        policy_name="manual-warm-start",
+        placements=[
+            next(item for item in raw["flex"] if item.node_id == "a"),
+            next(item for item in raw["blocker"] if item.node_id == "b"),
+        ],
+    )
+    model = build_qubo(raw, workloads, nodes, cpu_quantum_cores=0.01, memory_quantum_gb=0.01)
+    initial = _encode_feasible_warm_start(
+        model,
+        initial_plan,
+        workloads,
+        nodes,
+        cpu_quantum_cores=0.01,
+        memory_quantum_gb=0.01,
+    )
+    before = model.energy(initial)
+    bits, energy, _ = deterministic_feasible_local_search(
+        model,
+        workloads,
+        nodes,
+        initial_bits=initial,
+        cpu_quantum_cores=0.01,
+        memory_quantum_gb=0.01,
+        max_iterations=5,
+        time_budget_s=0.5,
+    )
+    plan = model.decode(bits, policy_name="two-relocation-test")
+    assert energy < before
+    assert {item.workload_id: item.node_id for item in plan.placements} == {
+        "flex": "b",
+        "blocker": "c",
+    }
+    assert validate_plan(plan, workloads, nodes, signal) == []
