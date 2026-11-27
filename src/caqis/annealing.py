@@ -270,7 +270,7 @@ def feasible_simulated_annealing(
             if delta <= 0 or rng.random() < np.exp(-delta / temperature):
                 current = proposed
                 current_energy += delta
-                local_field += matrix @ delta_vector
+                local_field += matrix[:, changed] @ delta_vector[changed]
                 if current_energy < best_energy - 1e-12:
                     best_energy = current_energy
                     best = current.copy()
@@ -341,7 +341,7 @@ def feasible_simulated_annealing(
                 if delta <= 0 or rng.random() < np.exp(-delta / temperature):
                     current = proposed
                     current_energy += delta
-                    local_field += matrix @ delta_vector
+                    local_field += matrix[:, changed] @ delta_vector[changed]
                     if current_energy < best_energy - 1e-12:
                         best_energy = current_energy
                         best = current.copy()

@@ -89,3 +89,8 @@ The hybrid is better than greedy in this experiment but significantly worse in m
 ```
 
 The generated CSVs are local result artifacts and are excluded from Git by the repository's results ignore rules. The report documents the aggregate values above; retain local CSVs for independent re-analysis.
+
+
+## Implementation note: incremental QUBO field update
+
+The feasible annealer now updates its local QUBO field using only columns corresponding to changed binary variables, rather than multiplying the full QUBO matrix by the complete move vector. This is an algebraically equivalent update because the state change is sparse. The existing objective/feasibility tests pass. A repeated 100-seed run produced effectively the same aggregate results and decision time, so this is a computational implementation cleanup, not a claimed research-performance gain.
