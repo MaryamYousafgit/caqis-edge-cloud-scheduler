@@ -143,14 +143,22 @@ def feasible_simulated_annealing(
 
     def selected_index(state: np.ndarray, workload_id: str) -> int | None:
         chosen = [i for i in options_by_workload.get(workload_id, []) if state[i]]
-        if len(chosen) != 1:
-            return None
-        return chosen[0]
+        if len(chosen) > 1:
+            raise ValueError(f"warm start has duplicate assignments for {workload_id}")
+        return chosen[0] if chosen else None
 
-    # Reject a malformed warm start rather than silently optimizing from it.
+    def used_units(state: np.ndarray, node_id: str, resource: str) -> int:
+        return sum(
+            resource_units(workload_id, resource)
+            for workload_id in options_by_workload
+            for selected in [selected_index(state, workload_id)]
+            if selected is not None and model.candidate_by_index[selected].node_id == node_id
+        )
+
+    # A partial warm start is allowed: unassigned workloads can be inserted by
+    # a later feasible move. Duplicate assignments are never allowed.
     for workload_id in options_by_workload:
-        if selected_index(current, workload_id) is None:
-            raise ValueError(f"warm start must select exactly one node for {workload_id}")
+        selected_index(current, workload_id)
     for (node_id, resource), indices in slack_indices.items():
         used = sum(
             resource_units(workload_id, resource)
@@ -182,14 +190,62 @@ def feasible_simulated_annealing(
             if not alternatives:
                 continue
             new_index = int(rng.choice(alternatives))
-            old_node = model.candidate_by_index[old_index].node_id
+            old_node = (
+                model.candidate_by_index[old_index].node_id
+                if old_index is not None
+                else None
+            )
             new_node = model.candidate_by_index[new_index].node_id
-            changed_nodes = {old_node, new_node}
+            changed_nodes = {new_node}
+            if old_node is not None:
+                changed_nodes.add(old_node)
             proposed = current.copy()
-            proposed[old_index] = 0
+            if old_index is not None:
+                proposed[old_index] = 0
             proposed[new_index] = 1
 
-            # Re-encode exact residual capacity for both affected nodes.
+            # If an unassigned workload targets a full node, try a one-workload
+            # ejection chain: relocate one blocker and insert the waiting job.
+            if old_index is None:
+                target_overloaded = any(
+                    used_units(proposed, new_node, resource)
+                    > capacity_units(new_node, resource)
+                    for resource in ("cpu", "memory")
+                )
+                if target_overloaded:
+                    blockers = [
+                        selected
+                        for wid in options_by_workload
+                        for selected in [selected_index(current, wid)]
+                        if selected is not None
+                        and model.candidate_by_index[selected].node_id == new_node
+                    ]
+                    repaired = False
+                    for blocker_index in blockers:
+                        blocker_id = model.candidate_by_index[blocker_index].workload_id
+                        for alternate_index in options_by_workload[blocker_id]:
+                            alternate_node = model.candidate_by_index[alternate_index].node_id
+                            if alternate_index == blocker_index or alternate_node == new_node:
+                                continue
+                            trial = proposed.copy()
+                            trial[blocker_index] = 0
+                            trial[alternate_index] = 1
+                            if all(
+                                used_units(trial, node_id, resource)
+                                <= capacity_units(node_id, resource)
+                                for node_id in (new_node, alternate_node)
+                                for resource in ("cpu", "memory")
+                            ):
+                                proposed = trial
+                                changed_nodes.add(alternate_node)
+                                repaired = True
+                                break
+                        if repaired:
+                            break
+                    if not repaired:
+                        continue
+
+            # Re-encode exact residual capacity for all affected nodes.
             feasible = True
             for node_id in changed_nodes:
                 for resource in ("cpu", "memory"):

@@ -8,7 +8,7 @@ from time import perf_counter
 
 import numpy as np
 
-from .annealing import feasible_simulated_annealing, simulated_annealing
+from .annealing import feasible_simulated_annealing
 from .candidates import build_candidates, validate_plan
 from .models import CarbonSignal, EdgeNode, SchedulePlan, Workload
 from .policies import carbon_aware_greedy
@@ -73,43 +73,23 @@ def hybrid_schedule(
 
     try:
         model = build_qubo(candidates, workload_list, node_list)
-        initial_bits = None
         greedy_errors = validate_plan(greedy_plan, workload_list, node_list, carbon_signal)
-        feasible_unassigned = [
-            workload_id
-            for workload_id, options in candidates.items()
-            if options and workload_id in greedy_plan.unassigned
-        ]
-        if not greedy_errors and not feasible_unassigned:
-            initial_bits = _encode_feasible_warm_start(
-                model, greedy_plan, workload_list, node_list
-            )
-
-        if initial_bits is not None:
-            bits, objective, solver_ms = feasible_simulated_annealing(
-                model,
-                workload_list,
-                node_list,
-                seed=seed,
-                time_budget_s=time_budget_s,
-                max_sweeps=max_sweeps,
-                initial_bits=initial_bits,
-            )
-        else:
-            bits, objective, solver_ms = simulated_annealing(
-                model,
-                seed=seed,
-                time_budget_s=time_budget_s,
-                max_sweeps=max_sweeps,
-                initial_bits=None,
-            )
+        if greedy_errors:
+            raise ValueError("invalid greedy warm start: " + "; ".join(greedy_errors))
+        initial_bits = _encode_feasible_warm_start(
+            model, greedy_plan, workload_list, node_list
+        )
+        bits, objective, solver_ms = feasible_simulated_annealing(
+            model,
+            workload_list,
+            node_list,
+            seed=seed,
+            time_budget_s=time_budget_s,
+            max_sweeps=max_sweeps,
+            initial_bits=initial_bits,
+        )
         candidate_plan = model.decode(
-            bits,
-            policy_name=(
-                "caqis_feasible_qubo_annealing"
-                if initial_bits is not None
-                else "caqis_unseeded_qubo_annealing"
-            ),
+            bits, policy_name="caqis_feasible_qubo_annealing"
         )
         candidate_plan.solver_objective = objective
         candidate_plan.solver_time_ms = solver_ms

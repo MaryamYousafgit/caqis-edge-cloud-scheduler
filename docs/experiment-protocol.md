@@ -10,7 +10,7 @@ The first pilot uses synthetic scenarios generated from fixed random seeds. It i
 2. Minimum Completion Time
 3. Carbon-Aware Greedy
 4. Genetic Algorithm
-5. CA-QIS: warm-started QUBO + classical simulated annealing + validator/fallback
+5. CA-QIS: partial greedy warm start + QUBO + feasibility-preserving classical annealing moves (including one-blocker ejection repair) + independent validator/fallback
 6. MILP reference using SciPy/HiGHS
 
 ## Shared-input protocol
@@ -52,3 +52,22 @@ The current batch-throughput metric is completed workloads divided by the maximu
 - results/pilot_synthetic_3seeds.csv — 24-workload, three-seed synthetic pilot.
 
 These are software-development pilots, not final experimental evidence.
+
+
+## Reproducing the current synthetic pilot
+
+From the repository root, run:
+
+```powershell
+.\.venv\Scripts\python.exe experiments\run_benchmark.py --seeds 10 --workloads 24 --output results\feasible_neighborhood_10seed_pilot_v3.csv
+.\.venv\Scripts\python.exe experiments\analyze_pilot.py
+```
+
+The analysis script pairs records by seed and reports mean/standard deviation, paired confidence intervals, paired t-tests, and Wilcoxon signed-rank tests. The current p-values are exploratory and unadjusted for multiple comparisons.
+
+## Current follow-up pilot outputs
+
+- results/feasible_neighborhood_pilot.csv — three-seed follow-up after adding feasible workload-reassignment moves; retained as an intermediate development result.
+- results/feasible_neighborhood_10seed_pilot_v3.csv — ten-seed pilot after adding partial warm-start insertion and one-blocker ejection repair; current development comparison.
+
+The ten-seed results remain synthetic and are not the final study. The earlier pilot outputs listed above are retained for development history.
