@@ -124,3 +124,47 @@ def test_qubo_objective_weights_change_placement_objective():
         energy_weight=0.02,
     )
     assert not np.allclose(balanced.matrix, carbon_first.matrix)
+
+
+def test_stable_energy_matches_matrix_up_to_constant_offset():
+    workloads, nodes, carbon = small_problem()
+    model = build_qubo(build_candidates(workloads, nodes, carbon), workloads, nodes)
+    rng = np.random.default_rng(2026)
+    offsets = []
+    for _ in range(128):
+        vector = rng.integers(0, 2, size=len(model.labels), dtype=np.int8)
+        offsets.append(model.energy(vector) - float(vector @ model.matrix @ vector))
+    assert np.ptp(offsets) < 1e-8
+
+
+def test_trace_rational_quanta_encode_a_feasible_warm_start_without_penalty():
+    from caqis.engine import _encode_feasible_warm_start
+    from caqis.policies import carbon_aware_greedy
+
+    cpu_quantum = 1 / 65
+    memory_quantum = 1 / 1125
+    workloads = [
+        Workload("w1", cpu_quantum * 8, memory_quantum * 64, 5.0, {"n1": 1.0}),
+        Workload("w2", cpu_quantum * 20, memory_quantum * 128, 5.0, {"n1": 1.0}),
+    ]
+    nodes = [EdgeNode("n1", "a", 4.0, 16.0, 5.0, 20.0)]
+    carbon = CarbonSignal({"a": 200.0})
+    candidates = build_candidates(workloads, nodes, carbon)
+    model = build_qubo(
+        candidates,
+        workloads,
+        nodes,
+        cpu_quantum_cores=cpu_quantum,
+        memory_quantum_gb=memory_quantum,
+    )
+    greedy = carbon_aware_greedy(workloads, nodes, carbon)
+    bits = _encode_feasible_warm_start(
+        model,
+        greedy,
+        workloads,
+        nodes,
+        cpu_quantum_cores=cpu_quantum,
+        memory_quantum_gb=memory_quantum,
+    )
+    selected_cost = sum(item.normalized_cost for item in greedy.placements)
+    assert np.isclose(model.energy(bits), selected_cost)

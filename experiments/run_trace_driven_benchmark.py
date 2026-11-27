@@ -125,6 +125,8 @@ def run_trace_benchmark(
     enable_local_search: bool,
     local_search_time_budget_s: float,
     annealing_restarts: int,
+    cpu_quantum_cores: float,
+    memory_quantum_gb: float,
     trace_path: Path,
     carbon_path: Path,
 ) -> pd.DataFrame:
@@ -176,8 +178,8 @@ def run_trace_benchmark(
                 signal,
                 seed=seed,
                 time_budget_s=annealing_time_budget_s,
-                cpu_quantum_cores=0.01,
-                memory_quantum_gb=0.01,
+                cpu_quantum_cores=cpu_quantum_cores,
+                memory_quantum_gb=memory_quantum_gb,
                 carbon_weight=carbon_weight,
                 latency_weight=latency_weight,
                 energy_weight=energy_weight,
@@ -225,6 +227,8 @@ def run_trace_benchmark(
                     "local_search_enabled": enable_local_search,
                     "local_search_time_budget_s": local_search_time_budget_s,
                     "annealing_restarts": annealing_restarts,
+                    "cpu_quantum_cores": cpu_quantum_cores,
+                    "memory_quantum_gb": memory_quantum_gb,
                     "workloads_sampled": workload_count,
                 }
             )
@@ -249,6 +253,9 @@ def main() -> None:
     parser.add_argument("--disable-local-search", action="store_true")
     parser.add_argument("--local-search-time-budget-s", type=float, default=0.1)
     parser.add_argument("--annealing-restarts", type=int, default=1)
+    # Exact rational units for the Azure trace's scaled CPU/memory values.
+    parser.add_argument("--cpu-quantum-cores", type=float, default=1 / 65)
+    parser.add_argument("--memory-quantum-gb", type=float, default=1 / 1125)
     parser.add_argument(
         "--trace",
         type=Path,
@@ -277,6 +284,8 @@ def main() -> None:
         enable_local_search=not args.disable_local_search,
         local_search_time_budget_s=args.local_search_time_budget_s,
         annealing_restarts=args.annealing_restarts,
+        cpu_quantum_cores=args.cpu_quantum_cores,
+        memory_quantum_gb=args.memory_quantum_gb,
         trace_path=args.trace,
         carbon_path=args.carbon,
     )

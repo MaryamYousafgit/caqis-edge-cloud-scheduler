@@ -90,3 +90,6 @@ This experiment uses trace-derived CPU/memory requests but simulated runtime, ne
 ## Status
 
 Working research prototype under active development. The next stage is improving and stress-testing the QUBO search, expanding the workload/carbon experiment matrix, and adding documented trace adapters. The Kubernetes/K3s integration remains a later, opt-in stage.
+
+
+The resource-quantization diagnostic and numerical-stability correction are documented in [docs/quantization-diagnostic.md](docs/quantization-diagnostic.md). The trace-driven runner uses separate CPU and memory quanta chosen to represent the processed Azure sample; change these values and re-run the feasibility diagnostic when using a different workload dataset.

@@ -49,8 +49,6 @@ def simulated_annealing(
     current_energy = model.energy(current)
     best = current.copy()
     best_energy = current_energy
-    matrix = model.matrix
-    local_field = matrix @ current
     indices = np.arange(count)
 
     for sweep in range(max_sweeps):
@@ -58,14 +56,13 @@ def simulated_annealing(
         temperature = start_temperature * (final_temperature / start_temperature) ** fraction
         for index in rng.permutation(indices):
             bit = int(current[index])
-            delta = (1 - 2 * bit) * (
-                matrix[index, index] + 2.0 * (local_field[index] - matrix[index, index] * bit)
-            )
+            proposed = current.copy()
+            proposed[index] = 1 - bit
+            proposed_energy = model.energy(proposed)
+            delta = proposed_energy - current_energy
             if delta <= 0 or rng.random() < np.exp(-delta / temperature):
-                flip = 1 - 2 * bit
-                current[index] = 1 - bit
-                local_field += matrix[:, index] * flip
-                current_energy += delta
+                current = proposed
+                current_energy = proposed_energy
                 if current_energy < best_energy:
                     best_energy = current_energy
                     best = current.copy()
@@ -162,9 +159,7 @@ def deterministic_feasible_local_search(
     if not rebuild_slack(current, set(node_ids)):
         raise ValueError("initial local-search state is infeasible")
 
-    matrix = model.matrix
     current_energy = model.energy(current)
-    local_field = matrix @ current
 
     def evaluate(assignments: dict[str, str]):
         proposed = current.copy()
@@ -181,15 +176,10 @@ def deterministic_feasible_local_search(
             proposed[new_index] = 1
         if not rebuild_slack(proposed, affected):
             return None
-        difference = proposed.astype(np.int16) - current.astype(np.int16)
-        changed = np.flatnonzero(difference)
-        if not len(changed):
+        if np.array_equal(proposed, current):
             return None
-        delta = float(
-            2.0 * np.dot(difference[changed], local_field[changed])
-            + difference[changed] @ matrix[np.ix_(changed, changed)] @ difference[changed]
-        )
-        return proposed, delta, changed, difference
+        delta = model.energy(proposed) - current_energy
+        return proposed, delta
 
     iterations = 0
     while iterations < max_iterations and perf_counter() - started < time_budget_s:
@@ -259,9 +249,8 @@ def deterministic_feasible_local_search(
 
         if best_move is None:
             break
-        current, delta, changed, difference = best_move
+        current, delta = best_move
         current_energy += delta
-        local_field += matrix[:, changed] @ difference[changed]
         iterations += 1
         if budget_exhausted:
             break
@@ -368,8 +357,6 @@ def feasible_simulated_annealing(
     best = current.copy()
     current_energy = model.energy(current)
     best_energy = current_energy
-    matrix = model.matrix
-    local_field = matrix @ current
     rng = np.random.default_rng(seed)
     workload_ids = list(options_by_workload)
     for sweep in range(max_sweeps):
@@ -456,16 +443,11 @@ def feasible_simulated_annealing(
             if not feasible:
                 continue
 
-            delta_vector = proposed.astype(np.int16) - current.astype(np.int16)
-            changed = np.flatnonzero(delta_vector)
-            delta = float(
-                2.0 * np.dot(delta_vector[changed], local_field[changed])
-                + delta_vector[changed] @ matrix[np.ix_(changed, changed)] @ delta_vector[changed]
-            )
+            proposed_energy = model.energy(proposed)
+            delta = proposed_energy - current_energy
             if delta <= 0 or rng.random() < np.exp(-delta / temperature):
                 current = proposed
-                current_energy += delta
-                local_field += matrix[:, changed] @ delta_vector[changed]
+                current_energy = proposed_energy
                 if current_energy < best_energy - 1e-12:
                     best_energy = current_energy
                     best = current.copy()
@@ -525,18 +507,11 @@ def feasible_simulated_annealing(
                         break
                 if not feasible:
                     continue
-                delta_vector = proposed.astype(np.int16) - current.astype(np.int16)
-                changed = np.flatnonzero(delta_vector)
-                delta = float(
-                    2.0 * np.dot(delta_vector[changed], local_field[changed])
-                    + delta_vector[changed]
-                    @ matrix[np.ix_(changed, changed)]
-                    @ delta_vector[changed]
-                )
+                proposed_energy = model.energy(proposed)
+                delta = proposed_energy - current_energy
                 if delta <= 0 or rng.random() < np.exp(-delta / temperature):
                     current = proposed
-                    current_energy += delta
-                    local_field += matrix[:, changed] @ delta_vector[changed]
+                    current_energy = proposed_energy
                     if current_energy < best_energy - 1e-12:
                         best_energy = current_energy
                         best = current.copy()

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -12,19 +12,34 @@ from .models import EdgeNode, PlacementCandidate, SchedulePlan, Workload
 
 @dataclass
 class QuboModel:
-    """Symmetric Q matrix for the binary energy x.T @ Q @ x."""
+    """Symmetric Q matrix and stable full-penalty energy evaluator."""
 
     matrix: np.ndarray
     labels: list[str]
     candidate_by_index: dict[int, PlacementCandidate]
     workload_ids: list[str]
     penalty_weight: float = 1.0
+    constraints: list[tuple[list[tuple[int, float]], float]] = field(default_factory=list)
 
     def energy(self, bits: np.ndarray) -> float:
+        """Evaluate the full penalty objective without large-constant cancellation.
+
+        The stored Q matrix omits constraint constants. Evaluating residuals
+        directly restores those constants and is numerically stable for fine
+        resource quantization; the minimizer is unchanged.
+        """
         vector = np.asarray(bits, dtype=np.float64)
         if vector.shape != (len(self.labels),):
             raise ValueError("bit vector has the wrong shape")
-        return float(vector @ self.matrix @ vector)
+        objective = sum(
+            candidate.normalized_cost * vector[index]
+            for index, candidate in self.candidate_by_index.items()
+        )
+        penalty = 0.0
+        for terms, target in self.constraints:
+            residual = sum(coefficient * vector[index] for index, coefficient in terms) - target
+            penalty += residual * residual
+        return float(objective + self.penalty_weight * penalty)
 
     def decode(self, bits: np.ndarray, policy_name: str = "qubo") -> SchedulePlan:
         vector = np.asarray(bits, dtype=np.int8)
@@ -127,13 +142,16 @@ def build_qubo(
         raise ValueError("penalty_weight must be positive")
 
     matrix = np.zeros((len(labels), len(labels)), dtype=np.float64)
+    constraints: list[tuple[list[tuple[int, float]], float]] = []
     for index, candidate in candidate_by_index.items():
         matrix[index, index] += candidate.normalized_cost
 
     # Exactly one node must be selected for each workload with at least one candidate.
     for indices in workload_variables.values():
         if indices:
-            _add_squared_constraint(matrix, [(index, 1) for index in indices], 1, penalty)
+            terms = [(index, 1) for index in indices]
+            _add_squared_constraint(matrix, terms, 1, penalty)
+            constraints.append((terms, 1.0))
 
     # Encode each node's CPU and memory inequalities as equality constraints
     # with binary slack variables. Quantization is conservative by construction.
@@ -163,6 +181,7 @@ def build_qubo(
 
             if terms:
                 _add_squared_constraint(matrix, terms, capacity_units, penalty)
+                constraints.append((terms, float(capacity_units)))
 
     return QuboModel(
         matrix=matrix,
@@ -170,4 +189,5 @@ def build_qubo(
         candidate_by_index=candidate_by_index,
         workload_ids=[item.workload_id for item in workloads],
         penalty_weight=penalty,
+        constraints=constraints,
     )
