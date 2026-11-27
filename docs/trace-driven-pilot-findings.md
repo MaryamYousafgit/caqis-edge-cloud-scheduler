@@ -56,3 +56,24 @@ P-values are exploratory and unadjusted for multiple comparisons. The 30 seeds s
 .\.venv\Scripts\python.exe experiments\run_trace_driven_benchmark.py --seeds 30 --workloads 24 --output results\trace_driven_30seed_2025.csv
 .\.venv\Scripts\python.exe experiments\analyze_pilot.py --input results\trace_driven_30seed_2025.csv
 ```
+
+
+## Workload-intensity sweep (exploratory)
+
+Additional runs used 5 seeds each at 12, 36, and 48 workloads. The 24-workload row above uses the 30-seed pilot. These are not equal-sized statistical groups.
+
+| Workloads | Seeds | CA-QIS completion | CA-QIS carbon/workload (gCO2e) | CA-QIS decision time (ms) | CA-QIS fallbacks | GA carbon/workload | MILP carbon/workload | Greedy carbon/workload |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 12 | 5 | 100% | 0.0001249 | 507.45 | 0 | 0.0001249 | 0.0001249 | 0.0001249 |
+| 24 | 30 | 99.58% | 0.0002240 | 509.87 | 2 | 0.0002070 | 0.0002060 | 0.0003390 |
+| 36 | 5 | 100% | 0.0003959 | 510.96 | 0 | 0.0003237 | 0.0003152 | 0.0006272 |
+| 48 | 5 | 97.50% | 0.0005026 | 416.35 | 3 | 0.0004947 | 0.0004923 | 0.0005543 |
+
+At 12 workloads, all four carbon-aware/optimization methods converged to the same mean placement result; the hybrid added decision overhead without improving the objective. At 36 workloads, CA-QIS improved on greedy but remained behind GA and MILP. At 48 workloads, the hybrid fell back in 3 of 5 seeds and had 97.5% mean completion; GA and MILP also fell back in 3 of 5 seeds. These observations indicate that the current QUBO policy is not yet the best-performing optimizer and that capacity stress and fallback behavior must be central to the final evaluation.
+
+The workload sweep outputs are local, ignored result files:
+- `results/trace_driven_5seed_12workloads_2025.csv`
+- `results/trace_driven_5seed_36workloads_2025.csv`
+- `results/trace_driven_5seed_48workloads_2025.csv`
+
+All values remain model-based estimates. The 5-seed sweep cells are descriptive pilot evidence only.

@@ -97,3 +97,8 @@ Run:
 Azure CPU and memory demands are trace-derived. Execution-time estimates, network delay, node capacities/power, and deadline slack are simulator assumptions; they are not measured from the Azure trace. The current experiment uses a 0.01 CPU-core/GB resource quantum for the QUBO and its feasibility-preserving annealer because the coarser 0.25 quantum made some valid trace-driven greedy warm starts unrepresentable. This setting is recorded in the experiment code and must be held constant for comparisons.
 
 The 30-seed, 24-workload run is a pilot. It is not a final performance claim. Report confidence intervals, paired tests, solver overhead, fallbacks, and the synthetic nature of runtime/network/energy models. The 2025 grid series and Azure VM trace are geographically unmatched; interpret the experiment as a controlled cross-region simulation.
+
+
+### Workload-intensity sensitivity runs
+
+The initial sensitivity sweep used 5 paired seeds at 12, 36, and 48 Azure VM requests; the 24-request primary pilot used 30 seeds. Outputs are `results/trace_driven_5seed_12workloads_2025.csv`, `results/trace_driven_5seed_36workloads_2025.csv`, and `results/trace_driven_5seed_48workloads_2025.csv`. These unequal seed counts are descriptive pilot evidence, not a balanced factorial experiment. Findings and fallback counts are recorded in `docs/trace-driven-pilot-findings.md`.
