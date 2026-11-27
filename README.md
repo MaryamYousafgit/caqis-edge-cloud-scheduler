@@ -93,3 +93,6 @@ Working research prototype under active development. The next stage is improving
 
 
 The resource-quantization diagnostic and numerical-stability correction are documented in [docs/quantization-diagnostic.md](docs/quantization-diagnostic.md). The trace-driven runner uses separate CPU and memory quanta chosen to represent the processed Azure sample; change these values and re-run the feasibility diagnostic when using a different workload dataset.
+
+
+Annealing restart sensitivity is reported in [docs/restart-sensitivity.md](docs/restart-sensitivity.md). Under a fixed 500 ms annealing budget, 2, 4, and 8 restarts did not significantly improve carbon over one restart in a paired 30-seed pilot; the default remains one restart.
