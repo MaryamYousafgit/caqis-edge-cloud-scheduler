@@ -59,7 +59,7 @@ def test_signal_maps_zones_to_scheduler_regions(tmp_path):
         "regional": 50.0,
         "cloud": 200.0,
     }
-    assert signal.source == "Electricity Maps"
+    assert signal.source == "Grid Intensity API"
 
 
 def test_signal_requires_timezone_aware_timestamp(tmp_path):

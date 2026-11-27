@@ -1,4 +1,4 @@
-"""Load normalized hourly Electricity Maps signals for scheduling epochs."""
+"""Load normalized hourly grid-intensity signals for scheduling epochs."""
 
 from __future__ import annotations
 
@@ -85,7 +85,7 @@ def carbon_signal_for_hour(
     timestamp: datetime,
     *,
     region_to_zone: Mapping[str, str],
-    source: str = "Electricity Maps",
+    source: str = "Grid Intensity API",
 ) -> CarbonSignal:
     """Create one regional CarbonSignal snapshot from a common UTC hour."""
     if timestamp.tzinfo is None:

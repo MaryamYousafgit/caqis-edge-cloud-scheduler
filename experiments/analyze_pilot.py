@@ -43,9 +43,7 @@ def paired_comparison(
         t_p = float("nan")
         wilcoxon_p = 1.0
     else:
-        t_p = float(
-            stats.ttest_rel(paired["caqis"], paired["comparator"]).pvalue
-        )
+        t_p = float(stats.ttest_rel(paired["caqis"], paired["comparator"]).pvalue)
         wilcoxon_p = float(stats.wilcoxon(differences).pvalue)
     return {
         "n": len(differences),
@@ -68,7 +66,12 @@ def main() -> None:
     )
     args = parser.parse_args()
     frame = pd.read_csv(args.input)
-    caqis = frame[frame["policy"] == "caqis_feasible_qubo_annealing"].set_index("seed")
+    caqis_name = (
+        "caqis_hybrid"
+        if "caqis_hybrid" in set(frame["policy"])
+        else "caqis_feasible_qubo_annealing"
+    )
+    caqis = frame[frame["policy"] == caqis_name].set_index("seed")
     if caqis.empty:
         raise SystemExit("No CA-QIS feasible-neighbourhood records found in input CSV.")
 

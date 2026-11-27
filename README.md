@@ -1,16 +1,16 @@
 # CA-QIS
 
-**Carbon-Aware Hybrid Classical and Quantum-Inspired Scheduling for Containerized Edge–Cloud Workloads**
+**Carbon-Aware Hybrid Classical and Quantum-Inspired Scheduling for Containerized Edgeâ€“Cloud Workloads**
 
-CA-QIS is a research prototype for evaluating whether carbon-aware placement and a bounded QUBO-based simulated-annealing policy can improve the scheduling of containerized workloads across heterogeneous edge–cloud nodes without violating resource, deadline, or service constraints.
+CA-QIS is a research prototype for evaluating whether carbon-aware placement and a bounded QUBO-based simulated-annealing policy can improve the scheduling of containerized workloads across heterogeneous edgeâ€“cloud nodes without violating resource, deadline, or service constraints.
 
 This repository accompanies an SE-860 Advanced Software Engineering research project. It is an experimental software artifact: claims about performance will be made only from reproducible runs and measured or explicitly modelled data.
 
 ## Research questions
 
-- **RQ1 — Carbon impact:** How does carbon-aware scheduling change operational emissions per successfully completed workload relative to carbon-agnostic scheduling?
-- **RQ2 — Optimizer value:** Does QUBO-based simulated annealing improve solution quality over carbon-aware greedy and genetic-algorithm policies, and what scheduling overhead does it add?
-- **RQ3 — Operating conditions:** How do workload intensity, node heterogeneity, carbon-intensity variation, and deadline tightness affect carbon, latency, throughput, and SLA compliance—and when should classical fallback be used?
+- **RQ1 â€” Carbon impact:** How does carbon-aware scheduling change operational emissions per successfully completed workload relative to carbon-agnostic scheduling?
+- **RQ2 â€” Optimizer value:** Does QUBO-based simulated annealing improve solution quality over carbon-aware greedy and genetic-algorithm policies, and what scheduling overhead does it add?
+- **RQ3 â€” Operating conditions:** How do workload intensity, node heterogeneity, carbon-intensity variation, and deadline tightness affect carbon, latency, throughput, and SLA complianceâ€”and when should classical fallback be used?
 
 ## Research boundaries
 
@@ -18,25 +18,25 @@ The first implementation is a reproducible Python simulation and evaluation harn
 
 ## Planned architecture
 
-1. **Workload and cluster model** — workload arrivals, CPU/memory demands, deadlines, node capacities, and node-specific execution/latency estimates.
-2. **Telemetry and carbon adapters** — timestamped carbon-intensity traces and energy/power inputs, with provenance and missing-data handling.
-3. **Candidate filter** — remove node placements that violate hard resource or deadline constraints.
-4. **Policy engine** — default/resource-fit, round-robin, minimum-completion-time, carbon-aware greedy, genetic algorithm, QUBO simulated annealing, and a small-instance MILP reference.
-5. **Independent feasibility validator** — reject invalid or stale plans before they can be applied.
-6. **Classical fallback** — use a feasible classical policy when the optimizer times out, fails validation, or does not meet the acceptance rule.
-7. **Experiment runner and metrics** — paired seeds, common workload/cluster snapshots, raw outputs, summary statistics, and plots.
+1. **Workload and cluster model** â€” workload arrivals, CPU/memory demands, deadlines, node capacities, and node-specific execution/latency estimates.
+2. **Telemetry and carbon adapters** â€” timestamped carbon-intensity traces and energy/power inputs, with provenance and missing-data handling.
+3. **Candidate filter** â€” remove node placements that violate hard resource or deadline constraints.
+4. **Policy engine** â€” default/resource-fit, round-robin, minimum-completion-time, carbon-aware greedy, genetic algorithm, QUBO simulated annealing, and a small-instance MILP reference.
+5. **Independent feasibility validator** â€” reject invalid or stale plans before they can be applied.
+6. **Classical fallback** â€” use a feasible classical policy when the optimizer times out, fails validation, or does not meet the acceptance rule.
+7. **Experiment runner and metrics** â€” paired seeds, common workload/cluster snapshots, raw outputs, summary statistics, and plots.
 
 ## Repository layout
 
-- `src/caqis/` — application and scheduling implementation
-- `tests/` — unit, property, and integration tests
-- `experiments/` — reproducible experiment definitions and runners
-- `data/raw/` — source traces (do not commit licensed or large raw datasets)
-- `data/processed/` — derived, documented datasets
-- `configs/` — experiment and cluster configurations
-- `results/` — machine-generated outputs
-- `figures/` — plots used in reports
-- `docs/` — architecture, methodology, decisions, and reproducibility notes
+- `src/caqis/` â€” application and scheduling implementation
+- `tests/` â€” unit, property, and integration tests
+- `experiments/` â€” reproducible experiment definitions and runners
+- `data/raw/` â€” source traces (do not commit licensed or large raw datasets)
+- `data/processed/` â€” derived, documented datasets
+- `configs/` â€” experiment and cluster configurations
+- `results/` â€” machine-generated outputs
+- `figures/` â€” plots used in reports
+- `docs/` â€” architecture, methodology, decisions, and reproducibility notes
 
 ## Getting started
 
@@ -49,7 +49,7 @@ python -m pip install -e ".[dev]"
 pytest
 ```
 
-The exact setup and experiment commands will be documented as the implementation stabilizes.
+The Azure trace sample and the 2025 carbon-intensity files are local research inputs and are intentionally excluded from Git. See `docs/dataset-provenance.md` and `docs/carbon-data-acquisition.md` for sources, checksums, missing-hour policy, and licensing caveats.
 
 ## Research integrity
 
@@ -73,7 +73,19 @@ Run the development checks and a small synthetic pilot:
 .\.venv\Scripts\python.exe experiments\plot_results.py
 ```
 
-The current pilot findings are documented in [docs/pilot-findings.md](docs/pilot-findings.md). Its results are synthetic development evidence, not final research findings.
+The synthetic pilot findings are documented in [docs/pilot-findings.md](docs/pilot-findings.md). They are development evidence, not final research findings.
+
+A trace-driven pilot joins Azure VM CPU/memory requests with the 2025 hourly DE/FR Grid Intensity API series. Download and run it locally (after preparing the Azure sample):
+
+```powershell
+.\.venv\Scripts\python.exe experiments\download_grid_intensity.py
+.\.venv\Scripts\python.exe experiments\run_trace_driven_benchmark.py --seeds 30 --workloads 24 --output results\trace_driven_30seed_2025.csv
+.\.venv\Scripts\python.exe experiments\analyze_pilot.py --input results\trace_driven_30seed_2025.csv
+```
+
+The current 30-seed pilot summary is in [docs/trace-driven-pilot-findings.md](docs/trace-driven-pilot-findings.md). It is exploratory and not final evidence.
+
+This experiment uses trace-derived CPU/memory requests but simulated runtime, network, power, and deadline models. The Azure trace and European grid data are not geographically matched. The carbon-data outputs are excluded from Git pending confirmation of output-data reuse terms. See `docs/experiment-protocol.md`.
 
 ## Status
 

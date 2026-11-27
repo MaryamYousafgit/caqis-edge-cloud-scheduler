@@ -58,9 +58,7 @@ def _add_squared_constraint(
 ) -> None:
     """Add penalty * (sum(coef_i * x_i) - target)^2; omit its constant."""
     for index, coefficient in terms:
-        matrix[index, index] += penalty * (
-            coefficient * coefficient - 2 * target * coefficient
-        )
+        matrix[index, index] += penalty * (coefficient * coefficient - 2 * target * coefficient)
     for position, (left, left_coefficient) in enumerate(terms):
         for right, right_coefficient in terms[position + 1 :]:
             interaction = penalty * left_coefficient * right_coefficient
@@ -115,9 +113,7 @@ def build_qubo(
 
     workload_map = {item.workload_id: item for item in workloads}
     node_map = {item.node_id: item for item in nodes}
-    objective_total = sum(
-        candidate.normalized_cost for candidate in candidate_by_index.values()
-    )
+    objective_total = sum(candidate.normalized_cost for candidate in candidate_by_index.values())
     penalty = penalty_weight if penalty_weight is not None else max(1.0, objective_total + 1.0)
     if penalty <= 0:
         raise ValueError("penalty_weight must be positive")
@@ -147,7 +143,9 @@ def build_qubo(
                 demand_units = _units(demand, quantum, round_up=True)
                 terms.append((index, demand_units))
 
-            remaining_bits = max(0, int(np.ceil(np.log2(capacity_units + 1)))) if capacity_units else 0
+            remaining_bits = (
+                max(0, int(np.ceil(np.log2(capacity_units + 1)))) if capacity_units else 0
+            )
             for bit in range(remaining_bits):
                 slack_weight = 2**bit
                 slack_index = len(labels)

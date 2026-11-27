@@ -46,10 +46,10 @@ The current batch-throughput metric is completed workloads divided by the maximu
 
 ## Pilot output files
 
-- results/smoke_benchmark.csv — early 12-workload pilot before warm start; retained as a development trace.
-- results/smoke_benchmark_warmstart.csv — 12-workload pilot with QUBO warm start.
-- results/smoke_all_baselines.csv — 8-workload six-policy smoke test.
-- results/pilot_synthetic_3seeds.csv — 24-workload, three-seed synthetic pilot.
+- results/smoke_benchmark.csv â€” early 12-workload pilot before warm start; retained as a development trace.
+- results/smoke_benchmark_warmstart.csv â€” 12-workload pilot with QUBO warm start.
+- results/smoke_all_baselines.csv â€” 8-workload six-policy smoke test.
+- results/pilot_synthetic_3seeds.csv â€” 24-workload, three-seed synthetic pilot.
 
 These are software-development pilots, not final experimental evidence.
 
@@ -67,8 +67,8 @@ The analysis script pairs records by seed and reports mean/standard deviation, p
 
 ## Current follow-up pilot outputs
 
-- results/feasible_neighborhood_pilot.csv — three-seed follow-up after adding feasible workload-reassignment moves; retained as an intermediate development result.
-- results/feasible_neighborhood_10seed_pilot_v3.csv — ten-seed pilot after adding partial warm-start insertion and one-blocker ejection repair; current development comparison.
+- results/feasible_neighborhood_pilot.csv â€” three-seed follow-up after adding feasible workload-reassignment moves; retained as an intermediate development result.
+- results/feasible_neighborhood_10seed_pilot_v3.csv â€” ten-seed pilot after adding partial warm-start insertion and one-blocker ejection repair; current development comparison.
 
 The ten-seed results remain synthetic and are not the final study. The earlier pilot outputs listed above are retained for development history.
 
@@ -79,4 +79,21 @@ The official Microsoft Azure Trace for Packing 2020 archive has been downloaded 
 
 The sample uses normalized CPU/memory fractions scaled to a 16-vCPU/64-GiB reference. These are simulation units, not recovered physical specifications. Remaining VM lifetime is a reservation-duration proxy, not execution time or response latency. The raw database is excluded from Git; the processed sample may be included only with the CC-BY attribution notice.
 
-Electricity Maps coverage must be checked before the carbon dataset is selected. Pakistan is currently Tier C (monthly/yearly totals only, no measured hourly source data). The main temporal experiment therefore needs a measured-hourly Tier A grid zone and an academic-access data export. See `docs/dataset-provenance.md` for provider restrictions and the geographic caveat.
+The primary carbon signal is the 2025 hourly Grid Intensity API series for DE (Germany-Luxembourg bidding zone) and FR, based on ENTSO-E generation data and IPCC AR6 lifecycle median factors. There are 8,756 common measured hours after excluding four missing FR timestamps; no gaps are imputed. The trace-driven paired runner is `experiments/run_trace_driven_benchmark.py`. Azure CPU/memory demand comes from the processed VM trace, while execution time, network delay, node power and deadline slack remain explicit simulator assumptions. The grid series and Azure trace are geographically unmatched, so results are controlled simulation evidence, not measurements of Azure deployments in Europe. Data output licensing remains to be confirmed; raw and normalized carbon files stay local and are excluded from Git. See `docs/dataset-provenance.md`.
+
+
+## Trace-driven 2025 carbon-aware pilot
+
+The first trace-driven experiment joins Azure VM CPU/memory requests from the 10,000-row processed sample with common hourly 2025 DE/FR grid-intensity observations. Each seed samples 24 Azure VM requests and one common UTC hour. Six policies receive exactly the same workload sample, node model, and timestamped carbon signal.
+
+Run:
+
+```powershell
+.\.venv\Scripts\python.exe experiments\download_grid_intensity.py
+.\.venv\Scripts\python.exe experiments\run_trace_driven_benchmark.py --seeds 30 --workloads 24 --output results\trace_driven_30seed_2025.csv
+.\.venv\Scripts\python.exe experiments\analyze_pilot.py --input results\trace_driven_30seed_2025.csv
+```
+
+Azure CPU and memory demands are trace-derived. Execution-time estimates, network delay, node capacities/power, and deadline slack are simulator assumptions; they are not measured from the Azure trace. The current experiment uses a 0.01 CPU-core/GB resource quantum for the QUBO and its feasibility-preserving annealer because the coarser 0.25 quantum made some valid trace-driven greedy warm starts unrepresentable. This setting is recorded in the experiment code and must be held constant for comparisons.
+
+The 30-seed, 24-workload run is a pilot. It is not a final performance claim. Report confidence intervals, paired tests, solver overhead, fallbacks, and the synthetic nature of runtime/network/energy models. The 2025 grid series and Azure VM trace are geographically unmatched; interpret the experiment as a controlled cross-region simulation.

@@ -49,7 +49,7 @@ def _encode_feasible_warm_start(
             for index, label in enumerate(model.labels):
                 prefix = f"slack:{node_id}:{resource}:"
                 if label.startswith(prefix):
-                    bit = int(label[len(prefix):])
+                    bit = int(label[len(prefix) :])
                     if slack & (1 << bit):
                         bits[index] = 1
     return bits
@@ -63,6 +63,8 @@ def hybrid_schedule(
     seed: int = 42,
     time_budget_s: float = 0.25,
     max_sweeps: int = 2_000,
+    cpu_quantum_cores: float = 0.25,
+    memory_quantum_gb: float = 0.25,
 ) -> SchedulePlan:
     """Run warm-started QUBO annealing, validate independently, and fall back."""
     started = perf_counter()
@@ -72,12 +74,23 @@ def hybrid_schedule(
     greedy_plan = carbon_aware_greedy(workload_list, node_list, carbon_signal)
 
     try:
-        model = build_qubo(candidates, workload_list, node_list)
+        model = build_qubo(
+            candidates,
+            workload_list,
+            node_list,
+            cpu_quantum_cores=cpu_quantum_cores,
+            memory_quantum_gb=memory_quantum_gb,
+        )
         greedy_errors = validate_plan(greedy_plan, workload_list, node_list, carbon_signal)
         if greedy_errors:
             raise ValueError("invalid greedy warm start: " + "; ".join(greedy_errors))
         initial_bits = _encode_feasible_warm_start(
-            model, greedy_plan, workload_list, node_list
+            model,
+            greedy_plan,
+            workload_list,
+            node_list,
+            cpu_quantum_cores=cpu_quantum_cores,
+            memory_quantum_gb=memory_quantum_gb,
         )
         bits, objective, solver_ms = feasible_simulated_annealing(
             model,
@@ -86,11 +99,11 @@ def hybrid_schedule(
             seed=seed,
             time_budget_s=time_budget_s,
             max_sweeps=max_sweeps,
+            cpu_quantum_cores=cpu_quantum_cores,
+            memory_quantum_gb=memory_quantum_gb,
             initial_bits=initial_bits,
         )
-        candidate_plan = model.decode(
-            bits, policy_name="caqis_feasible_qubo_annealing"
-        )
+        candidate_plan = model.decode(bits, policy_name="caqis_feasible_qubo_annealing")
         candidate_plan.solver_objective = objective
         candidate_plan.solver_time_ms = solver_ms
         candidate_plan.decision_time_ms = (perf_counter() - started) * 1000.0
@@ -102,9 +115,13 @@ def hybrid_schedule(
             if options and workload_id in candidate_plan.unassigned
         ]
         if errors or feasible_but_unassigned:
-            reason = "; ".join(errors) if errors else (
-                "optimizer left feasible workloads unassigned: "
-                + ", ".join(feasible_but_unassigned)
+            reason = (
+                "; ".join(errors)
+                if errors
+                else (
+                    "optimizer left feasible workloads unassigned: "
+                    + ", ".join(feasible_but_unassigned)
+                )
             )
             raise ValueError(reason)
 
