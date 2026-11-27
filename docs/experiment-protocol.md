@@ -71,3 +71,12 @@ The analysis script pairs records by seed and reports mean/standard deviation, p
 - results/feasible_neighborhood_10seed_pilot_v3.csv — ten-seed pilot after adding partial warm-start insertion and one-blocker ejection repair; current development comparison.
 
 The ten-seed results remain synthetic and are not the final study. The earlier pilot outputs listed above are retained for development history.
+
+
+## Trace-data preparation status
+
+The official Microsoft Azure Trace for Packing 2020 archive has been downloaded locally and inspected. The raw archive is 53.4 MB; the SQLite database is approximately 181 MB. A deterministic 10,000-row sample was prepared from high-priority VMs active at day 7, using machineId 16 and seed 42. The selected snapshot population contains 252,647 eligible requests. The preprocessing script and data caveats are documented in `docs/dataset-provenance.md`.
+
+The sample uses normalized CPU/memory fractions scaled to a 16-vCPU/64-GiB reference. These are simulation units, not recovered physical specifications. Remaining VM lifetime is a reservation-duration proxy, not execution time or response latency. The raw database is excluded from Git; the processed sample may be included only with the CC-BY attribution notice.
+
+Electricity Maps coverage must be checked before the carbon dataset is selected. Pakistan is currently Tier C (monthly/yearly totals only, no measured hourly source data). The main temporal experiment therefore needs a measured-hourly Tier A grid zone and an academic-access data export. See `docs/dataset-provenance.md` for provider restrictions and the geographic caveat.
