@@ -21,7 +21,8 @@ def test_hybrid_scheduler_returns_valid_plan():
         workloads, nodes, carbon, seed=3, time_budget_s=1.0, max_sweeps=500
     )
     assert plan.policy_name in {
-        "caqis_simulated_annealing",
+        "caqis_feasible_qubo_annealing",
+        "caqis_unseeded_qubo_annealing",
         "caqis_classical_fallback",
     }
     assert plan.solver_time_ms is not None or plan.fallback_reason is not None

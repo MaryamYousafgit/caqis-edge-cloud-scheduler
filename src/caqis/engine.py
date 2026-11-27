@@ -8,7 +8,7 @@ from time import perf_counter
 
 import numpy as np
 
-from .annealing import simulated_annealing
+from .annealing import feasible_simulated_annealing, simulated_annealing
 from .candidates import build_candidates, validate_plan
 from .models import CarbonSignal, EdgeNode, SchedulePlan, Workload
 from .policies import carbon_aware_greedy
@@ -85,14 +85,32 @@ def hybrid_schedule(
                 model, greedy_plan, workload_list, node_list
             )
 
-        bits, objective, solver_ms = simulated_annealing(
-            model,
-            seed=seed,
-            time_budget_s=time_budget_s,
-            max_sweeps=max_sweeps,
-            initial_bits=initial_bits,
+        if initial_bits is not None:
+            bits, objective, solver_ms = feasible_simulated_annealing(
+                model,
+                workload_list,
+                node_list,
+                seed=seed,
+                time_budget_s=time_budget_s,
+                max_sweeps=max_sweeps,
+                initial_bits=initial_bits,
+            )
+        else:
+            bits, objective, solver_ms = simulated_annealing(
+                model,
+                seed=seed,
+                time_budget_s=time_budget_s,
+                max_sweeps=max_sweeps,
+                initial_bits=None,
+            )
+        candidate_plan = model.decode(
+            bits,
+            policy_name=(
+                "caqis_feasible_qubo_annealing"
+                if initial_bits is not None
+                else "caqis_unseeded_qubo_annealing"
+            ),
         )
-        candidate_plan = model.decode(bits, policy_name="caqis_simulated_annealing")
         candidate_plan.solver_objective = objective
         candidate_plan.solver_time_ms = solver_ms
         candidate_plan.decision_time_ms = (perf_counter() - started) * 1000.0

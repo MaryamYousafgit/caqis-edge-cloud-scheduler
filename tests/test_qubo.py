@@ -63,3 +63,51 @@ def test_annealing_candidate_is_validated_before_use():
     )
     plan = model.decode(bits)
     assert validate_plan(plan, workloads, nodes, carbon) == []
+
+
+def test_feasible_annealing_preserves_constraints_and_never_worsens_warm_start():
+    from caqis.annealing import feasible_simulated_annealing
+    from caqis.engine import _encode_feasible_warm_start
+    from caqis.policies import carbon_aware_greedy
+
+    workloads, nodes, carbon = small_problem()
+    candidates = build_candidates(workloads, nodes, carbon)
+    model = build_qubo(candidates, workloads, nodes)
+    greedy = carbon_aware_greedy(workloads, nodes, carbon)
+    initial = _encode_feasible_warm_start(model, greedy, workloads, nodes)
+
+    bits, energy, _ = feasible_simulated_annealing(
+        model,
+        workloads,
+        nodes,
+        initial_bits=initial,
+        seed=19,
+        time_budget_s=0.5,
+        max_sweeps=300,
+    )
+    plan = model.decode(bits)
+
+    assert energy == model.energy(bits)
+    assert energy <= model.energy(initial) + 1e-9
+    assert validate_plan(plan, workloads, nodes, carbon) == []
+    assert {item.workload_id for item in plan.placements} == {"w1", "w2"}
+
+
+def test_feasible_annealing_is_reproducible():
+    from caqis.annealing import feasible_simulated_annealing
+    from caqis.engine import _encode_feasible_warm_start
+    from caqis.policies import carbon_aware_greedy
+
+    workloads, nodes, carbon = small_problem()
+    model = build_qubo(build_candidates(workloads, nodes, carbon), workloads, nodes)
+    initial = _encode_feasible_warm_start(
+        model, carbon_aware_greedy(workloads, nodes, carbon), workloads, nodes
+    )
+    first, first_energy, _ = feasible_simulated_annealing(
+        model, workloads, nodes, initial_bits=initial, seed=23, time_budget_s=0.2
+    )
+    second, second_energy, _ = feasible_simulated_annealing(
+        model, workloads, nodes, initial_bits=initial, seed=23, time_budget_s=0.2
+    )
+    assert np.array_equal(first, second)
+    assert first_energy == second_energy
