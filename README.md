@@ -31,6 +31,7 @@ The docs folder uses shorter, easier-to-read filenames:
 - [Carbon data notes](docs/carbondata.md)
 - [Deadline study](docs/deadlinestudy.md)
 - [Workload-size study](docs/workloadscalestudy.md)
+- [Resource-pressure study](docs/resourcepressurestudy.md)
 - [Local-search results](docs/localsearch.md)
 - [Optimizer tests](docs/optimizertests.md)
 - [Report outline](docs/reportoutline.md)
@@ -52,13 +53,13 @@ A small synthetic benchmark can be run with:
 python experiments\run_benchmark.py --seeds 3 --workloads 24
 ```
 
-Trace-driven experiments require the processed workload and carbon files to be present locally. See the dataset and experiment notes before running them. Raw input data and most generated CSV results are excluded from Git; the edge-capacity study's run data and analysis tables are shared for transparency.
+Trace-driven experiments require the processed workload and carbon files to be present locally. See the dataset and experiment notes before running them. Raw input data and most generated CSV results are excluded from Git; the edge-capacity and resource-pressure studies share their run data and analysis tables for transparency.
 
 ## Latest experiment
 
-The edge-capacity study tests 30 paired seeds across four edge CPU and memory settings (720 policy runs). Its results and figures are in [edgecapacitystudy.md](docs/edgecapacitystudy.md). The workload-size study compares 12, 24, 36, and 48 jobs across 30 seeds and six policies; see [workloadscalestudy.md](docs/workloadscalestudy.md).
+The edge-capacity study tests 30 paired seeds across four edge CPU and memory settings (720 policy runs). Its results and figures are in [edgecapacitystudy.md](docs/edgecapacitystudy.md). The workload-size study compares 12, 24, 36, and 48 jobs across 30 seeds and six policies; see [workloadscalestudy.md](docs/workloadscalestudy.md). The resource-pressure study scales CPU and memory requests across four demand levels (720 policy runs). It also records when optimizers switch to a classical fallback; see [resourcepressurestudy.md](docs/resourcepressurestudy.md).
 
-The findings remain mixed. CA-QIS consistently lowers modeled carbon compared with the carbon-aware greedy policy in the edge-capacity study, but it does not reliably beat the Genetic Algorithm, and MILP has lower modeled carbon in most capacity settings. CA-QIS also has higher decision overhead. These limits are part of the research, not something to hide.
+The findings remain mixed. CA-QIS consistently lowers modeled carbon compared with the carbon-aware greedy policy in the edge-capacity study, but it does not reliably beat the Genetic Algorithm, and MILP has lower modeled carbon in most capacity settings. The resource-pressure study found that CA-QIS, the Genetic Algorithm, and MILP all fall back when aggregate demand exceeds cluster capacity. CA-QIS also has higher decision overhead. These limits are part of the research, not something to hide.
 
 ## Repository structure
 
@@ -81,4 +82,4 @@ The findings remain mixed. CA-QIS consistently lowers modeled carbon compared wi
 
 ## Status
 
-The simulation and experiment pipeline are under active development. The next step is to create more resource-constrained workload scenarios, especially memory-heavy jobs and batches whose demands approach edge-node limits, then evaluate whether a faster classical policy is preferable to CA-QIS.
+The simulation and experiment pipeline are under active development. The resource-pressure study has exposed a need to model deliberate workload rejection consistently across the QUBO, Genetic Algorithm, and MILP formulations. The next step is to make overload handling part of each optimizer, then repeat the stress test before drawing further comparisons.
