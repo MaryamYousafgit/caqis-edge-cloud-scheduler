@@ -26,6 +26,9 @@ results/*
 !results/.gitkeep
 figures/*
 !figures/.gitkeep
+!figures/deadline_sensitivity_carbon.png
+!figures/deadline_sensitivity_completion.png
+!figures/deadline_sensitivity_decision_time.png
 
 # Editors and operating systems
 .vscode/
