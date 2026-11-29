@@ -27,13 +27,13 @@ The docs folder uses shorter, easier-to-read filenames:
 
 - [Research plan](docs/plan.md)
 - [Experiment protocol](docs/experiments.md)
-- [Dataset notes](docs/dataset-notes.md)
-- [Carbon data notes](docs/carbon-data.md)
-- [Deadline study](docs/deadline-study.md)
-- [Workload-size study](docs/workload-scale-study.md)
-- [Local-search results](docs/local-search.md)
-- [Optimizer tests](docs/optimizer-tests.md)
-- [Report outline](docs/report-outline.md)
+- [Dataset notes](docs/datasetnotes.md)
+- [Carbon data notes](docs/carbondata.md)
+- [Deadline study](docs/deadlinestudy.md)
+- [Workload-size study](docs/workloadscalestudy.md)
+- [Local-search results](docs/localsearch.md)
+- [Optimizer tests](docs/optimizertests.md)
+- [Report outline](docs/reportoutline.md)
 
 ## Running the project
 
@@ -56,7 +56,7 @@ Trace-driven experiments require the processed workload and carbon files to be p
 
 ## Latest experiment
 
-The workload-size study compares 12, 24, 36, and 48 workloads across 30 seeds and six policies (720 policy runs). Its report and plots are in [workload-scale-study.md](docs/workload-scale-study.md).
+The workload-size study compares 12, 24, 36, and 48 workloads across 30 seeds and six policies (720 policy runs). Its report and plots are in [workloadscalestudy.md](docs/workloadscalestudy.md).
 
 The results are mixed. CA-QIS can reduce estimated carbon compared with the carbon-aware greedy policy in some settings, but it does not consistently outperform GA or MILP. It also takes longer to make scheduling decisions. That limitation is part of the research, not something to hide.
 

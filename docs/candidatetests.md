@@ -35,4 +35,4 @@ Do not implement global dominated-candidate deletion based on this diagnostic al
 
 ## Reproduction notes
 
-The pilot was run as a temporary script against the local processed trace and carbon files, then the temporary script was removed. The summary values are recorded here; raw pilot rows were not retained. The data sources, simulation assumptions, and limitations are the same as those described in `dataset-notes.md`, `experiments.md`, and `optimizer-gap.md`.
+The pilot was run as a temporary script against the local processed trace and carbon files, then the temporary script was removed. The summary values are recorded here; raw pilot rows were not retained. The data sources, simulation assumptions, and limitations are the same as those described in `datasetnotes.md`, `experiments.md`, and `optimizergap.md`.

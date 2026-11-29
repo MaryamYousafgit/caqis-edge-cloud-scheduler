@@ -39,7 +39,7 @@ We prepared a 10,000-row sample from the Azure Trace for Packing 2020. The origi
 
 The carbon data comes from hourly 2025 Grid Intensity API records for Germany-Luxembourg (DE) and France (FR). The data contains missing hours that are excluded rather than filled in. Azure workload data and European grid data are not geographically matched, so these runs are controlled simulation experiments—not a replay of a real Azure deployment.
 
-For source details, data handling, and limitations, see [dataset-notes.md](dataset-notes.md) and [carbon-data.md](carbon-data.md).
+For source details, data handling, and limitations, see [datasetnotes.md](datasetnotes.md) and [carbondata.md](carbondata.md).
 
 ## Trace-based experiment
 
@@ -47,13 +47,13 @@ The trace-based runner uses Azure-derived CPU and memory demands, while runtime,
 
 ## Experiments completed so far
 
-- [Trace study](trace-study.md): initial trace-based results and fallback behavior.
-- [Optimizer tests](optimizer-tests.md): objective weights and pairwise moves.
-- [Local search](local-search.md): feasible refinement and its measured trade-off.
-- [Deadline study](deadline-study.md): 30 seeds, three deadline settings, 24 jobs per scenario.
-- [Workload-size study](workload-scale-study.md): 30 seeds each at 12, 24, 36, and 48 jobs.
-- [Restart tests](restart-tests.md): tests of annealing restarts.
-- [Temperature tests](temperature-tests.md): tests of annealing temperature.
+- [Trace study](tracestudy.md): initial trace-based results and fallback behavior.
+- [Optimizer tests](optimizertests.md): objective weights and pairwise moves.
+- [Local search](localsearch.md): feasible refinement and its measured trade-off.
+- [Deadline study](deadlinestudy.md): 30 seeds, three deadline settings, 24 jobs per scenario.
+- [Workload-size study](workloadscalestudy.md): 30 seeds each at 12, 24, 36, and 48 jobs.
+- [Restart tests](restarttests.md): tests of annealing restarts.
+- [Temperature tests](temperaturetests.md): tests of annealing temperature.
 - [Quantization](quantization.md): checks on the resource representation used by the QUBO.
 
 ## Reproducing the trace runs
