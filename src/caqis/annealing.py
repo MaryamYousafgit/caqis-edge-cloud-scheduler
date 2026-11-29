@@ -302,6 +302,7 @@ def feasible_simulated_annealing(
     options_by_workload: dict[str, list[int]] = {}
     for index, candidate in model.candidate_by_index.items():
         options_by_workload.setdefault(candidate.workload_id, []).append(index)
+    rejection_indices = model.rejection_by_workload
 
     slack_indices: dict[tuple[str, str], list[tuple[int, int]]] = {}
     for index, label in enumerate(model.labels):
@@ -336,10 +337,15 @@ def feasible_simulated_annealing(
             if selected is not None and model.candidate_by_index[selected].node_id == node_id
         )
 
-    # A partial warm start is allowed: unassigned workloads can be inserted by
-    # a later feasible move. Duplicate assignments are never allowed.
+    # Every workload with candidates must be assigned or explicitly rejected.
+    # Duplicate assignments and missing decisions are never allowed.
     for workload_id in options_by_workload:
-        selected_index(current, workload_id)
+        selected = selected_index(current, workload_id)
+        rejected = bool(
+            workload_id in rejection_indices and current[rejection_indices[workload_id]]
+        )
+        if (selected is None) == (not rejected):
+            raise ValueError(f"warm start must assign or reject {workload_id} exactly once")
     for (node_id, resource), indices in slack_indices.items():
         used = sum(
             resource_units(workload_id, resource)
@@ -365,25 +371,68 @@ def feasible_simulated_annealing(
         temperature = initial_temperature * (final_temperature / initial_temperature) ** fraction
         for workload_id in rng.permutation(workload_ids):
             old_index = selected_index(current, workload_id)
-            alternatives = [i for i in options_by_workload[workload_id] if i != old_index]
+            reject_index = rejection_indices.get(workload_id)
+            old_rejected = bool(reject_index is not None and current[reject_index])
+            alternatives: list[tuple[str, int | None]] = [
+                ("place", index) for index in options_by_workload[workload_id] if index != old_index
+            ]
+            if reject_index is not None and not old_rejected:
+                alternatives.append(("reject", None))
+            if old_rejected:
+                alternatives = [("place", index) for index in options_by_workload[workload_id]]
             if not alternatives:
                 continue
-            new_index = int(rng.choice(alternatives))
+            action, new_index = alternatives[int(rng.integers(0, len(alternatives)))]
             old_node = (
                 model.candidate_by_index[old_index].node_id if old_index is not None else None
             )
-            new_node = model.candidate_by_index[new_index].node_id
-            changed_nodes = {new_node}
-            if old_node is not None:
-                changed_nodes.add(old_node)
             proposed = current.copy()
             if old_index is not None:
                 proposed[old_index] = 0
-            proposed[new_index] = 1
+            if reject_index is not None:
+                proposed[reject_index] = 1 if action == "reject" else 0
+            if action == "place":
+                assert new_index is not None
+                new_node = model.candidate_by_index[new_index].node_id
+                changed_nodes = {new_node}
+                if old_node is not None:
+                    changed_nodes.add(old_node)
+                proposed[new_index] = 1
+            else:
+                changed_nodes = {old_node} if old_node is not None else set()
 
-            # If an unassigned workload targets a full node, try a one-workload
+            # A rejection can be paired with an insertion in the capacity it frees.
+            # This avoids requiring the annealer to cross a high-cost intermediate state.
+            if action == "reject" and old_index is not None and old_node is not None:
+                for waiting_id in workload_ids:
+                    if waiting_id == workload_id:
+                        continue
+                    waiting_reject = rejection_indices.get(waiting_id)
+                    if waiting_reject is None or not current[waiting_reject]:
+                        continue
+                    replacement = next(
+                        (
+                            index
+                            for index in options_by_workload[waiting_id]
+                            if model.candidate_by_index[index].node_id == old_node
+                        ),
+                        None,
+                    )
+                    if replacement is None:
+                        continue
+                    trial = proposed.copy()
+                    trial[waiting_reject] = 0
+                    trial[replacement] = 1
+                    if all(
+                        used_units(trial, old_node, resource) <= capacity_units(old_node, resource)
+                        for resource in ("cpu", "memory")
+                    ):
+                        proposed = trial
+                        break
+
+            # If a previously rejected workload targets a full node, try a one-workload
             # ejection chain: relocate one blocker and insert the waiting job.
-            if old_index is None:
+            if action == "place" and old_index is None:
                 target_overloaded = any(
                     used_units(proposed, new_node, resource) > capacity_units(new_node, resource)
                     for resource in ("cpu", "memory")

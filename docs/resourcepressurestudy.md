@@ -85,19 +85,17 @@ At overloaded settings, several paired differences are exactly zero because the 
 
 ## Reproducibility
 
-From the project root in PowerShell:
+This document describes the baseline implementation at commit 71e0dd7. The current branch contains the revised optimizer code, so rerunning the current runner does not recreate this baseline. To regenerate the original baseline in a separate worktree:
 
 ```powershell
-.\.venv\Scripts\python.exe experiments\run_resource_pressure.py --seeds 30 --workloads 24
-.\.venv\Scripts\python.exe experiments\analyze_resource_pressure.py
-.\.venv\Scripts\ruff.exe check src tests experiments
-.\.venv\Scripts\python.exe -m pytest -q
+git worktree add ..\CA-QIS-Baseline 71e0dd7
+.\.venv\Scripts\python.exe ..\CA-QIS-Baseline\experiments\run_resource_pressure.py --seeds 30 --workloads 24 --output results\resource_pressure_runs.csv
 ```
 
-The runner writes the paired run-level CSV to `results/resource_pressure_runs.csv`. The analyzer writes summary tables, paired tests, aggregate pressure ratios, and figures. The run-level data and derived tables are kept with the project so the findings can be inspected.
+The baseline run-level CSV, summary, paired tests, pressure ratios, and figures are retained in the main repository. The revised implementation and paired comparison are documented in [rejectionstudy.md](rejectionstudy.md).
 
 ## Limitations and next step
 
 This experiment uses synthetic workloads and a simplified cluster model. Scaling CPU and memory requests while holding runtime and deadlines fixed isolates aggregate placement pressure, but it is not a full physical model of how larger resource reservations change execution time or power use. Carbon and energy remain modeled estimates.
 
-The next implementation task is to make overload an explicit part of each optimizer's decision model. A workload should be either assigned to a feasible node or deliberately left unassigned with a documented penalty. The QUBO, Genetic Algorithm, and MILP formulations should all use the same service-priority or rejection-cost rule. Only after that change should we rerun the optimizer comparison at high, very high, and extreme demand.
+This baseline limitation has since been addressed in a separate follow-up. The [explicit workload rejection study](rejectionstudy.md) adds a shared priority-aware rejection cost to QUBO, Genetic Algorithm, and MILP, repeats all 720 policy runs with the same 30 seeds, and compares the revised results with this baseline. The original run data and results in this document are retained unchanged.

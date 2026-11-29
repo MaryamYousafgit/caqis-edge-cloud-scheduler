@@ -13,6 +13,7 @@ from .candidates import build_candidates, validate_plan
 from .models import CarbonSignal, EdgeNode, SchedulePlan, Workload
 from .policies import carbon_aware_greedy
 from .qubo import QuboModel, build_qubo
+from .rejection import rejection_cost_for_plan
 
 
 def _encode_feasible_warm_start(
@@ -26,6 +27,9 @@ def _encode_feasible_warm_start(
     """Encode a validated classical plan, including binary capacity slack bits."""
     bits = np.zeros(len(model.labels), dtype=np.int8)
     selected = {(item.workload_id, item.node_id) for item in plan.placements}
+    for workload_id, index in model.rejection_by_workload.items():
+        if workload_id in plan.unassigned:
+            bits[index] = 1
     for index, candidate in model.candidate_by_index.items():
         if (candidate.workload_id, candidate.node_id) in selected:
             bits[index] = 1
@@ -147,26 +151,14 @@ def hybrid_schedule(
         candidate_plan = model.decode(bits, policy_name="caqis_feasible_qubo_annealing")
         candidate_plan.solver_objective = sum(
             placement.normalized_cost for placement in candidate_plan.placements
-        )
+        ) + rejection_cost_for_plan(candidate_plan, workload_list)
         candidate_plan.qubo_energy = objective
         candidate_plan.solver_time_ms = solver_ms
         candidate_plan.decision_time_ms = (perf_counter() - started) * 1000.0
 
         errors = validate_plan(candidate_plan, workload_list, node_list, carbon_signal)
-        feasible_but_unassigned = [
-            workload_id
-            for workload_id, options in candidates.items()
-            if options and workload_id in candidate_plan.unassigned
-        ]
-        if errors or feasible_but_unassigned:
-            reason = (
-                "; ".join(errors)
-                if errors
-                else (
-                    "optimizer left feasible workloads unassigned: "
-                    + ", ".join(feasible_but_unassigned)
-                )
-            )
+        if errors:
+            reason = "; ".join(errors)
             raise ValueError(reason)
 
         return candidate_plan

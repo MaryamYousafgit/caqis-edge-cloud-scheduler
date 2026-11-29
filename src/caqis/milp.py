@@ -10,6 +10,7 @@ from scipy.optimize import Bounds, LinearConstraint, milp
 from .candidates import build_candidates, normalize_candidate_costs, validate_plan
 from .models import CarbonSignal, EdgeNode, SchedulePlan, Workload
 from .policies import carbon_aware_greedy
+from .rejection import rejection_penalty
 
 
 def milp_reference(
@@ -28,9 +29,7 @@ def milp_reference(
         raise ValueError("time_limit_s must be positive")
 
     started = perf_counter()
-    candidates = normalize_candidate_costs(
-        build_candidates(workloads, nodes, carbon_signal)
-    )
+    candidates = normalize_candidate_costs(build_candidates(workloads, nodes, carbon_signal))
     flat = [candidate for group in candidates.values() for candidate in group]
     if not flat:
         plan = SchedulePlan(
@@ -42,7 +41,13 @@ def milp_reference(
 
     workload_map = {item.workload_id: item for item in workloads}
     node_map = {item.node_id: item for item in nodes}
-    variable_count = len(flat)
+    rejection_index = {
+        workload.workload_id: len(flat) + offset
+        for offset, workload in enumerate(
+            item for item in workloads if candidates[item.workload_id]
+        )
+    }
+    variable_count = len(flat) + len(rejection_index)
     row_labels: list[tuple[str, str]] = []
     for workload in workloads:
         if candidates[workload.workload_id]:
@@ -54,7 +59,19 @@ def milp_reference(
     matrix = np.zeros((len(row_labels), variable_count), dtype=float)
     lower = np.full(len(row_labels), -np.inf)
     upper = np.full(len(row_labels), np.inf)
-    objective = np.array([candidate.normalized_cost for candidate in flat])
+    objective = np.concatenate(
+        (
+            np.array([candidate.normalized_cost for candidate in flat], dtype=float),
+            np.array(
+                [
+                    rejection_penalty(workload)
+                    for workload in workloads
+                    if candidates[workload.workload_id]
+                ],
+                dtype=float,
+            ),
+        )
+    )
 
     for row_index, (kind, key) in enumerate(row_labels):
         if kind == "assignment":
@@ -63,6 +80,7 @@ def milp_reference(
             for column, candidate in enumerate(flat):
                 if candidate.workload_id == key:
                     matrix[row_index, column] = 1.0
+            matrix[row_index, rejection_index[key]] = 1.0
         else:
             node = node_map[key]
             capacity = node.cpu_cores if kind == "cpu" else node.memory_gb
@@ -86,14 +104,16 @@ def milp_reference(
     plan.solver_objective = float(result.fun) if result.fun is not None else None
 
     if result.x is not None:
-        plan.placements = [
-            candidate for candidate, value in zip(flat, result.x) if value > 0.5
-        ]
+        plan.placements = [candidate for candidate, value in zip(flat, result.x) if value > 0.5]
         assigned = {item.workload_id for item in plan.placements}
         plan.unassigned = {
-            workload.workload_id: "no individually feasible node"
+            workload.workload_id: (
+                "no individually feasible node"
+                if not candidates[workload.workload_id]
+                else "optimizer deferred workload (rejection penalty)"
+            )
             for workload in workloads
-            if not candidates[workload.workload_id] and workload.workload_id not in assigned
+            if workload.workload_id not in assigned
         }
         errors = validate_plan(plan, workloads, nodes, carbon_signal)
         if not errors:

@@ -9,6 +9,7 @@ import numpy as np
 from .candidates import build_candidates, normalize_candidate_costs, validate_plan
 from .models import CarbonSignal, EdgeNode, SchedulePlan, Workload
 from .policies import carbon_aware_greedy
+from .rejection import rejection_cost_for_plan, rejection_penalty
 
 
 def genetic_algorithm(
@@ -45,7 +46,7 @@ def genetic_algorithm(
         return plan
 
     node_map = {node.node_id: node for node in nodes}
-    penalty = max(1_000_000.0, sum(len(group) for group in options) * 10_000.0)
+    capacity_penalty = max(1_000_000.0, sum(len(group) for group in options) * 10_000.0)
 
     def score(genome: np.ndarray) -> float:
         total = 0.0
@@ -53,7 +54,7 @@ def genetic_algorithm(
         memory_used = {node.node_id: 0.0 for node in nodes}
         for index, choice in enumerate(genome):
             if choice < 0:
-                total += penalty
+                total += rejection_penalty(ordered_workloads[index])
                 continue
             candidate = options[index][int(choice)]
             workload = ordered_workloads[index]
@@ -63,7 +64,7 @@ def genetic_algorithm(
         for node_id, node in node_map.items():
             cpu_over = max(0.0, cpu_used[node_id] - node.cpu_cores)
             memory_over = max(0.0, memory_used[node_id] - node.memory_gb)
-            total += penalty * (cpu_over / node.cpu_cores + memory_over / node.memory_gb)
+            total += capacity_penalty * (cpu_over / node.cpu_cores + memory_over / node.memory_gb)
         return total
 
     def decode(genome: np.ndarray) -> SchedulePlan:
@@ -71,7 +72,11 @@ def genetic_algorithm(
         for index, choice in enumerate(genome):
             workload = ordered_workloads[index]
             if choice < 0:
-                plan.unassigned[workload.workload_id] = "no individually feasible node"
+                plan.unassigned[workload.workload_id] = (
+                    "no individually feasible node"
+                    if not options[index]
+                    else "optimizer deferred workload (rejection penalty)"
+                )
             else:
                 plan.placements.append(options[index][int(choice)])
         return plan
@@ -113,18 +118,21 @@ def genetic_algorithm(
             child = np.where(mask, parent_a, parent_b).copy()
             for gene_index, group in enumerate(options):
                 if group and rng.random() < mutation_rate:
-                    child[gene_index] = int(rng.integers(0, len(group)))
+                    choices = np.asarray([-1, *range(len(group))], dtype=int)
+                    child[gene_index] = int(rng.choice(choices))
             next_population.append(child)
         population = next_population
 
     best = min(population, key=score)
     plan = decode(best)
-    plan.solver_objective = sum(item.normalized_cost for item in plan.placements)
     errors = validate_plan(plan, ordered_workloads, nodes, carbon_signal)
     if errors:
         fallback = greedy
         fallback.policy_name = "genetic_algorithm_classical_fallback"
         fallback.fallback_reason = "; ".join(errors)
         plan = fallback
+    plan.solver_objective = sum(
+        item.normalized_cost for item in plan.placements
+    ) + rejection_cost_for_plan(plan, ordered_workloads)
     plan.decision_time_ms = (perf_counter() - started) * 1000.0
     return plan

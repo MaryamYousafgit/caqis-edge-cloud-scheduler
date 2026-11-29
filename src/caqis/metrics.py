@@ -7,6 +7,7 @@ from collections.abc import Iterable
 import numpy as np
 
 from .models import EdgeNode, SchedulePlan, Workload
+from .rejection import rejection_cost_for_plan
 
 
 def summarize_plan(
@@ -58,6 +59,11 @@ def summarize_plan(
         "decision_time_ms": plan.decision_time_ms,
         "solver_objective": plan.solver_objective,
         "normalized_placement_objective": sum(item.normalized_cost for item in plan.placements),
+        "rejection_penalty_cost": rejection_cost_for_plan(plan, workload_list),
+        "combined_normalized_objective": (
+            sum(item.normalized_cost for item in plan.placements)
+            + rejection_cost_for_plan(plan, workload_list)
+        ),
         "qubo_energy": plan.qubo_energy,
         "solver_time_ms": plan.solver_time_ms,
         "solver_energy_j_measured": plan.solver_energy_j,

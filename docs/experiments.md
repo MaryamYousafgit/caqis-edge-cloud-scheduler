@@ -12,7 +12,7 @@ We compare six approaches:
 2. Minimum Completion Time
 3. Carbon-Aware Greedy
 4. Genetic Algorithm
-5. CA-QIS hybrid, which uses a QUBO model and classical simulated annealing, followed by feasibility checks and fallback
+5. CA-QIS hybrid, which uses a QUBO model, classical simulated annealing, explicit workload rejection, independent feasibility checks, and a safe fallback
 6. MILP reference using SciPy/HiGHS
 
 ## Fair comparison setup
@@ -56,10 +56,12 @@ The trace-based runner uses Azure-derived CPU and memory demands, while runtime,
 - [Temperature tests](temperaturetests.md): tests of annealing temperature.
 - [Quantization](quantization.md): checks on the resource representation used by the QUBO.
 - [Edge capacity study](edgecapacitystudy.md): 30 paired seeds across very low, low, baseline, and high edge CPU and memory capacity.
+- [Resource-pressure baseline](resourcepressurestudy.md): the original overload experiment, where optimizer fallbacks obscured the comparison.
+- [Explicit rejection study](rejectionstudy.md): shared priority-aware rejection in QUBO, Genetic Algorithm, and MILP, followed by a paired 30-seed rerun.
 
 ## Reproducing the trace runs
 
-The following examples require the local processed data files. The experiment outputs are written to `results/`, which is excluded from Git.
+The trace examples below require local processed data files. Most generated outputs are written to `results/` and remain local; the resource-pressure baseline and rejection runs, their summary tables, paired tests, and comparison table are intentionally committed so those findings can be inspected.
 
 ```powershell
 python experiments/download_grid_intensity.py

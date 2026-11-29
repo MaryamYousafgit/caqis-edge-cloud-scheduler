@@ -8,6 +8,7 @@ import numpy as np
 
 from .candidates import normalize_candidate_costs
 from .models import EdgeNode, PlacementCandidate, SchedulePlan, Workload
+from .rejection import rejection_penalty
 
 
 @dataclass
@@ -17,7 +18,9 @@ class QuboModel:
     matrix: np.ndarray
     labels: list[str]
     candidate_by_index: dict[int, PlacementCandidate]
+    rejection_by_workload: dict[str, int]
     workload_ids: list[str]
+    rejection_cost_by_workload: dict[str, float] = field(default_factory=dict)
     penalty_weight: float = 1.0
     constraints: list[tuple[list[tuple[int, float]], float]] = field(default_factory=list)
 
@@ -34,6 +37,10 @@ class QuboModel:
         objective = sum(
             candidate.normalized_cost * vector[index]
             for index, candidate in self.candidate_by_index.items()
+        )
+        objective += sum(
+            self.rejection_cost_by_workload[workload_id] * vector[index]
+            for workload_id, index in self.rejection_by_workload.items()
         )
         penalty = 0.0
         for terms, target in self.constraints:
@@ -56,10 +63,15 @@ class QuboModel:
         }
         for workload_id in self.workload_ids:
             if workload_id not in assigned:
+                reject_index = self.rejection_by_workload.get(workload_id)
                 reason = (
-                    "optimizer selected no placement"
-                    if workload_id in candidate_workloads
-                    else "no individually feasible node"
+                    "optimizer deferred workload (rejection penalty)"
+                    if reject_index is not None and vector[reject_index]
+                    else (
+                        "optimizer selected no placement"
+                        if workload_id in candidate_workloads
+                        else "no individually feasible node"
+                    )
                 )
                 plan.unassigned[workload_id] = reason
         return plan
@@ -116,6 +128,8 @@ def build_qubo(
     candidate_by_index: dict[int, PlacementCandidate] = {}
     labels: list[str] = []
     workload_variables: dict[str, list[int]] = {}
+    rejection_by_workload: dict[str, int] = {}
+    rejection_cost_by_workload: dict[str, float] = {}
 
     for workload_id, options in normalized.items():
         workload_variables[workload_id] = []
@@ -124,19 +138,30 @@ def build_qubo(
             labels.append(f"place:{workload_id}:{candidate.node_id}")
             candidate_by_index[index] = candidate
             workload_variables[workload_id].append(index)
+        if options:
+            reject_index = len(labels)
+            labels.append(f"reject:{workload_id}")
+            rejection_by_workload[workload_id] = reject_index
+            rejection_cost_by_workload[workload_id] = rejection_penalty(
+                next(item for item in workloads if item.workload_id == workload_id)
+            )
+            workload_variables[workload_id].append(reject_index)
 
     if not labels:
         return QuboModel(
             matrix=np.zeros((0, 0), dtype=np.float64),
             labels=[],
             candidate_by_index={},
+            rejection_by_workload={},
             workload_ids=[item.workload_id for item in workloads],
             penalty_weight=1.0,
         )
 
     workload_map = {item.workload_id: item for item in workloads}
     node_map = {item.node_id: item for item in nodes}
-    objective_total = sum(candidate.normalized_cost for candidate in candidate_by_index.values())
+    objective_total = sum(
+        candidate.normalized_cost for candidate in candidate_by_index.values()
+    ) + sum(rejection_cost_by_workload.values())
     penalty = penalty_weight if penalty_weight is not None else max(1.0, objective_total + 1.0)
     if penalty <= 0:
         raise ValueError("penalty_weight must be positive")
@@ -145,6 +170,8 @@ def build_qubo(
     constraints: list[tuple[list[tuple[int, float]], float]] = []
     for index, candidate in candidate_by_index.items():
         matrix[index, index] += candidate.normalized_cost
+    for workload_id, index in rejection_by_workload.items():
+        matrix[index, index] += rejection_cost_by_workload[workload_id]
 
     # Exactly one node must be selected for each workload with at least one candidate.
     for indices in workload_variables.values():
@@ -187,7 +214,9 @@ def build_qubo(
         matrix=matrix,
         labels=labels,
         candidate_by_index=candidate_by_index,
+        rejection_by_workload=rejection_by_workload,
         workload_ids=[item.workload_id for item in workloads],
+        rejection_cost_by_workload=rejection_cost_by_workload,
         penalty_weight=penalty,
         constraints=constraints,
     )
