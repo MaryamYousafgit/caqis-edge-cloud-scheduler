@@ -52,7 +52,7 @@ A small synthetic benchmark can be run with:
 python experiments\run_benchmark.py --seeds 3 --workloads 24
 ```
 
-Trace-driven experiments require the processed workload and carbon files to be present locally. See the dataset and experiment notes before running them. Raw input files and generated CSV results are excluded from Git.
+Trace-driven experiments require the processed workload and carbon files to be present locally. See the dataset and experiment notes before running them. Raw input data and most generated CSV results are excluded from Git; the edge-capacity study's run data and analysis tables are shared for transparency.
 
 ## Latest experiment
 

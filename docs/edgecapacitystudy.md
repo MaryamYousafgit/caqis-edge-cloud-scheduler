@@ -85,7 +85,7 @@ python experiments/run_edge_capacity_study.py --seeds 30 --workloads 24 --levels
 python experiments/analyze_edge_capacity_study.py
 ```
 
-Run-level data and summaries are saved under `results/`; figures are saved under `figures/`. Raw results are excluded from Git unless data review indicates that sharing is appropriate.
+Run-level data and summaries are saved under `results/`; figures are saved under `figures/`. To make this experiment inspectable, its two run-level CSV files, summary table, and paired-test table are committed to the repository. Other experiment outputs remain local unless selected for sharing.
 
 ## Limitations
 

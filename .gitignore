@@ -24,6 +24,10 @@ data/processed/*
 !data/processed/.gitkeep
 results/*
 !results/.gitkeep
+!results/edge_capacity_sensitivity.csv
+!results/edge_capacity_very_low.csv
+!results/edge_capacity_summary.csv
+!results/edge_capacity_paired_tests.csv
 figures/*
 !figures/.gitkeep
 !figures/deadline_sensitivity_carbon.png
