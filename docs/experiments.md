@@ -2,7 +2,7 @@
 
 ## How we test the scheduler
 
-The first experiments use synthetic workloads to check that the simulator and scheduling policies behave as expected. These early runs helped us debug the code; they should not be treated as real-world performance evidence.
+Our first experiments use synthetic workloads to check that the simulator and scheduling policies behave as expected. These early runs helped us debug the code; they should not be treated as real-world performance evidence.
 
 ## Policies in the simulator
 
@@ -37,7 +37,7 @@ The throughput value is a simplified batch-level measure, not a claim about prod
 
 We prepared a 10,000-row sample from the Azure Trace for Packing 2020. The original sample selection used high-priority virtual machines active on day seven. CPU and memory requests are normalized against a reference machine; they are not interpreted as exact hardware specifications.
 
-The carbon data comes from hourly 2025 Grid Intensity API records for Germany-Luxembourg (DE) and France (FR). The data contains missing hours that are excluded rather than filled in. Azure workload data and European grid data are not geographically matched, so these runs are controlled simulation experiments—not a replay of a real Azure deployment.
+The carbon data comes from hourly 2025 Grid Intensity API records for Germany-Luxembourg (DE) and France (FR). The data contains missing hours that are excluded rather than filled in. Azure workload data and European grid data are not geographically matched, so these runs are controlled simulation experiments, not a replay of a real Azure deployment.
 
 For source details, data handling, and limitations, see [datasetnotes.md](datasetnotes.md) and [carbondata.md](carbondata.md).
 
@@ -55,6 +55,7 @@ The trace-based runner uses Azure-derived CPU and memory demands, while runtime,
 - [Restart tests](restarttests.md): tests of annealing restarts.
 - [Temperature tests](temperaturetests.md): tests of annealing temperature.
 - [Quantization](quantization.md): checks on the resource representation used by the QUBO.
+- [Edge capacity study](edgecapacitystudy.md): 30 paired seeds across very low, low, baseline, and high edge CPU and memory capacity.
 
 ## Reproducing the trace runs
 
@@ -70,7 +71,7 @@ The workload-size study has its own analysis script: `experiments/analyze_worklo
 
 ## What we still need to test
 
-The remaining experiments should vary node capacities and edge/cloud balance, carbon-signal variability, and search budget. We should also test when a classical fallback is a better choice than spending time in the CA-QIS search.
+Beyond the studies listed above, we still need to examine node capacity balance, carbon-signal variability, and search budget. We should also test when a classical fallback is a better choice than spending time in the CA-QIS search.
 
 ## Limits of the current evidence
 

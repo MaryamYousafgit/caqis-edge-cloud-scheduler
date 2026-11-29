@@ -32,6 +32,9 @@ figures/*
 !figures/workload_scale_carbon.png
 !figures/workload_scale_completion.png
 !figures/workload_scale_decision_time.png
+!figures/edge_capacity_carbon.png
+!figures/edge_capacity_completion.png
+!figures/edge_capacity_decision_time.png
 
 # Editors and operating systems
 .vscode/

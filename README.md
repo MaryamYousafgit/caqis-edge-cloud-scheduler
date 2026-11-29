@@ -56,9 +56,9 @@ Trace-driven experiments require the processed workload and carbon files to be p
 
 ## Latest experiment
 
-The workload-size study compares 12, 24, 36, and 48 workloads across 30 seeds and six policies (720 policy runs). Its report and plots are in [workloadscalestudy.md](docs/workloadscalestudy.md).
+The edge-capacity study tests 30 paired seeds across four edge CPU and memory settings (720 policy runs). Its results and figures are in [edgecapacitystudy.md](docs/edgecapacitystudy.md). The workload-size study compares 12, 24, 36, and 48 jobs across 30 seeds and six policies; see [workloadscalestudy.md](docs/workloadscalestudy.md).
 
-The results are mixed. CA-QIS can reduce estimated carbon compared with the carbon-aware greedy policy in some settings, but it does not consistently outperform GA or MILP. It also takes longer to make scheduling decisions. That limitation is part of the research, not something to hide.
+The findings remain mixed. CA-QIS consistently lowers modeled carbon compared with the carbon-aware greedy policy in the edge-capacity study, but it does not reliably beat the Genetic Algorithm, and MILP has lower modeled carbon in most capacity settings. CA-QIS also has higher decision overhead. These limits are part of the research, not something to hide.
 
 ## Repository structure
 
@@ -81,4 +81,4 @@ The results are mixed. CA-QIS can reduce estimated carbon compared with the carb
 
 ## Status
 
-The simulation and experiment pipeline are under active development. The next research step is to test different edge/cloud node capacities and see when CA-QIS is useful, and when a faster classical method should be selected instead.
+The simulation and experiment pipeline are under active development. The next step is to create more resource-constrained workload scenarios, especially memory-heavy jobs and batches whose demands approach edge-node limits, then evaluate whether a faster classical policy is preferable to CA-QIS.
