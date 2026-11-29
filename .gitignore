@@ -37,6 +37,9 @@ results/*
 !results/resource_pressure_rejection_tests.csv
 !results/resource_pressure_rejection_load_levels.csv
 !results/resource_pressure_baseline_comparison.csv
+!results/rejection_sensitivity_runs.csv
+!results/rejection_sensitivity_summary.csv
+!results/rejection_sensitivity_tests.csv
 figures/*
 !figures/.gitkeep
 !figures/deadline_sensitivity_carbon.png
@@ -54,6 +57,10 @@ figures/*
 !figures/resourcepressurerejectioncarbon.png
 !figures/resourcepressurerejectioncompletion.png
 !figures/resourcepressurerejectiontime.png
+!figures/rejectionsensitivitycompletion.png
+!figures/rejectionsensitivitycarbon.png
+!figures/rejectionsensitivitydeferrals.png
+!figures/rejectionsensitivitytime.png
 
 # Editors and operating systems
 .vscode/

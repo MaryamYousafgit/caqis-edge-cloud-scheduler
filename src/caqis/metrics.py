@@ -14,7 +14,11 @@ def summarize_plan(
     plan: SchedulePlan,
     workloads: Iterable[Workload],
     nodes: Iterable[EdgeNode],
+    *,
+    rejection_penalty_scale: float = 1.0,
 ) -> dict[str, float | int | str | None]:
+    if rejection_penalty_scale <= 0:
+        raise ValueError("rejection_penalty_scale must be positive")
     workload_list = list(workloads)
     node_list = list(nodes)
     workload_map = {item.workload_id: item for item in workload_list}
@@ -59,10 +63,12 @@ def summarize_plan(
         "decision_time_ms": plan.decision_time_ms,
         "solver_objective": plan.solver_objective,
         "normalized_placement_objective": sum(item.normalized_cost for item in plan.placements),
-        "rejection_penalty_cost": rejection_cost_for_plan(plan, workload_list),
+        "rejection_penalty_cost": rejection_cost_for_plan(
+            plan, workload_list, rejection_penalty_scale
+        ),
         "combined_normalized_objective": (
             sum(item.normalized_cost for item in plan.placements)
-            + rejection_cost_for_plan(plan, workload_list)
+            + rejection_cost_for_plan(plan, workload_list, rejection_penalty_scale)
         ),
         "qubo_energy": plan.qubo_energy,
         "solver_time_ms": plan.solver_time_ms,

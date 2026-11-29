@@ -19,6 +19,7 @@ def milp_reference(
     carbon_signal: CarbonSignal,
     *,
     time_limit_s: float = 10.0,
+    rejection_penalty_scale: float = 1.0,
 ) -> SchedulePlan:
     """Solve the binary placement model with SciPy/HiGHS.
 
@@ -27,6 +28,8 @@ def milp_reference(
     """
     if time_limit_s <= 0:
         raise ValueError("time_limit_s must be positive")
+    if rejection_penalty_scale <= 0:
+        raise ValueError("rejection_penalty_scale must be positive")
 
     started = perf_counter()
     candidates = normalize_candidate_costs(build_candidates(workloads, nodes, carbon_signal))
@@ -64,7 +67,7 @@ def milp_reference(
             np.array([candidate.normalized_cost for candidate in flat], dtype=float),
             np.array(
                 [
-                    rejection_penalty(workload)
+                    rejection_penalty(workload, rejection_penalty_scale)
                     for workload in workloads
                     if candidates[workload.workload_id]
                 ],

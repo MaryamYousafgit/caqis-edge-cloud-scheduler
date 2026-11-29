@@ -26,5 +26,5 @@ The requested approximately 45-page deliverable is the expanded semester-project
 - Results must include baselines and ablations, not only the proposed method.
 - Any API, trace, or dataset must have source, access date, licence/provenance, and preprocessing documented.
 - A negative result is a valid result when measured and analyzed honestly.
-- The overload chapter must distinguish the original fallback baseline from the explicit-rejection follow-up, include the paired 30-seed comparison, and discuss the rejection-cost sensitivity and deferred-work semantics as limitations.
+- The overload chapter must distinguish the original fallback baseline from the explicit-rejection follow-up, include the paired 30-seed comparison, and discuss the 1,080-run rejection-cost sensitivity study. Explain that a lower penalty can reduce modeled carbon by rejecting more work, while a higher penalty favors completion at higher modeled carbon. Discuss deferred-work semantics as a limitation.
 - No padding, fabricated results, or unverified citations.

@@ -109,6 +109,7 @@ def build_qubo(
     carbon_weight: float = 0.6,
     latency_weight: float = 0.25,
     energy_weight: float = 0.15,
+    rejection_penalty_scale: float = 1.0,
 ) -> QuboModel:
     """Build assignment and per-node CPU/memory capacity penalties.
 
@@ -118,6 +119,8 @@ def build_qubo(
     """
     if cpu_quantum_cores <= 0 or memory_quantum_gb <= 0:
         raise ValueError("resource quantization must be positive")
+    if rejection_penalty_scale <= 0:
+        raise ValueError("rejection_penalty_scale must be positive")
 
     normalized = normalize_candidate_costs(
         candidates_by_workload,
@@ -143,7 +146,8 @@ def build_qubo(
             labels.append(f"reject:{workload_id}")
             rejection_by_workload[workload_id] = reject_index
             rejection_cost_by_workload[workload_id] = rejection_penalty(
-                next(item for item in workloads if item.workload_id == workload_id)
+                next(item for item in workloads if item.workload_id == workload_id),
+                rejection_penalty_scale,
             )
             workload_variables[workload_id].append(reject_index)
 

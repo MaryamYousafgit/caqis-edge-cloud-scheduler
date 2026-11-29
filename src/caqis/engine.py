@@ -72,6 +72,7 @@ def hybrid_schedule(
     carbon_weight: float = 0.6,
     latency_weight: float = 0.25,
     energy_weight: float = 0.15,
+    rejection_penalty_scale: float = 1.0,
     enable_pair_swaps: bool = True,
     enable_three_way_moves: bool = False,
     enable_local_search: bool = True,
@@ -82,6 +83,8 @@ def hybrid_schedule(
     annealing_final_temperature: float = 0.001,
 ) -> SchedulePlan:
     """Run warm-started QUBO annealing, validate independently, and fall back."""
+    if rejection_penalty_scale <= 0:
+        raise ValueError("rejection_penalty_scale must be positive")
     started = perf_counter()
     workload_list = list(workloads)
     node_list = list(nodes)
@@ -98,6 +101,7 @@ def hybrid_schedule(
             carbon_weight=carbon_weight,
             latency_weight=latency_weight,
             energy_weight=energy_weight,
+            rejection_penalty_scale=rejection_penalty_scale,
         )
         greedy_errors = validate_plan(greedy_plan, workload_list, node_list, carbon_signal)
         if greedy_errors:
@@ -151,7 +155,7 @@ def hybrid_schedule(
         candidate_plan = model.decode(bits, policy_name="caqis_feasible_qubo_annealing")
         candidate_plan.solver_objective = sum(
             placement.normalized_cost for placement in candidate_plan.placements
-        ) + rejection_cost_for_plan(candidate_plan, workload_list)
+        ) + rejection_cost_for_plan(candidate_plan, workload_list, rejection_penalty_scale)
         candidate_plan.qubo_energy = objective
         candidate_plan.solver_time_ms = solver_ms
         candidate_plan.decision_time_ms = (perf_counter() - started) * 1000.0

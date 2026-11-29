@@ -33,6 +33,7 @@ The docs folder uses shorter, easier-to-read filenames:
 - [Workload-size study](docs/workloadscalestudy.md)
 - [Resource-pressure baseline study](docs/resourcepressurestudy.md)
 - [Explicit workload rejection study](docs/rejectionstudy.md)
+- [Rejection-cost sensitivity study](docs/rejectionsensitivity.md)
 - [Local-search results](docs/localsearch.md)
 - [Optimizer tests](docs/optimizertests.md)
 - [Report outline](docs/reportoutline.md)
@@ -54,13 +55,13 @@ A small synthetic benchmark can be run with:
 python experiments\run_benchmark.py --seeds 3 --workloads 24
 ```
 
-Trace-driven experiments require the processed workload and carbon files to be present locally. See the dataset and experiment notes before running them. Raw input data and most generated CSV results are excluded from Git; the edge-capacity and both resource-pressure studies include their run data and analysis tables for transparency.
+Trace-driven experiments require the processed workload and carbon files to be present locally. See the dataset and experiment notes before running them. Raw input data and most generated CSV results are excluded from Git; the edge-capacity, resource-pressure, and rejection-sensitivity studies include their run data and analysis tables for transparency.
 
 ## Latest experiment
 
 The edge-capacity study tests 30 paired seeds across four edge CPU and memory settings (720 policy runs). Its results and figures are in [edgecapacitystudy.md](docs/edgecapacitystudy.md). The workload-size study compares 12, 24, 36, and 48 jobs across 30 seeds and six policies; see [workloadscalestudy.md](docs/workloadscalestudy.md). The resource-pressure study scales CPU and memory requests across four demand levels (720 policy runs). It also records when optimizers switch to a classical fallback; see [resourcepressurestudy.md](docs/resourcepressurestudy.md).
 
-The findings remain mixed. The original resource-pressure experiment showed that the optimizers fell back under overload. A follow-up added a shared, priority-aware rejection decision to QUBO, Genetic Algorithm, and MILP, then repeated the 720-run stress test. The revised CA-QIS avoided fallback and improved completion over its earlier fallback behavior by 6.1–8.3 percentage points at overloaded demand levels. It did not demonstrate a statistically reliable carbon reduction, and MILP remained competitive with lower decision overhead. See [rejectionstudy.md](docs/rejectionstudy.md) for the paired results and limitations.
+The findings remain mixed. The original resource-pressure experiment showed that the optimizers fell back under overload. A follow-up added a shared, priority-aware rejection decision to QUBO, Genetic Algorithm, and MILP, then repeated the 720-run stress test. The revised CA-QIS avoided fallback and improved completion over its earlier fallback behavior, but did not demonstrate a statistically reliable carbon reduction. A further 1,080-run sensitivity study varied the rejection penalty from 0.5× to 2×. Lower penalties reduced modeled carbon but also reduced completion; higher penalties generally favored completion at higher modeled carbon. These results show that admission-policy weights materially shape the trade-off, and do not establish one universally best setting. See [rejectionstudy.md](docs/rejectionstudy.md) and [rejectionsensitivity.md](docs/rejectionsensitivity.md) for the experiments and limitations.
 
 ## Repository structure
 
@@ -83,4 +84,4 @@ The findings remain mixed. The original resource-pressure experiment showed that
 
 ## Status
 
-The shared rejection objective is implemented in the QUBO, Genetic Algorithm, and MILP formulations. The 30-seed follow-up experiment and paired baseline comparison are complete. The next research step is to test the sensitivity of the results to rejection-cost weights and to model what happens to deferred workloads across scheduling epochs.
+The shared rejection objective is implemented in the QUBO, Genetic Algorithm, and MILP formulations. The 30-seed rejection study and 1,080-run penalty-sensitivity experiment are complete. The next research step is to model what happens to deferred workloads across scheduling epochs, including queue aging, retry limits, and starvation prevention.

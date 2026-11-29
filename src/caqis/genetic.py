@@ -21,12 +21,15 @@ def genetic_algorithm(
     population_size: int = 40,
     generations: int = 100,
     mutation_rate: float = 0.12,
+    rejection_penalty_scale: float = 1.0,
 ) -> SchedulePlan:
     """Minimize normalized placement cost with capacity penalties."""
     if population_size < 4 or generations < 1:
         raise ValueError("population_size must be >= 4 and generations >= 1")
     if not 0 <= mutation_rate <= 1:
         raise ValueError("mutation_rate must be between zero and one")
+    if rejection_penalty_scale <= 0:
+        raise ValueError("rejection_penalty_scale must be positive")
 
     started = perf_counter()
     rng = np.random.default_rng(seed)
@@ -54,7 +57,7 @@ def genetic_algorithm(
         memory_used = {node.node_id: 0.0 for node in nodes}
         for index, choice in enumerate(genome):
             if choice < 0:
-                total += rejection_penalty(ordered_workloads[index])
+                total += rejection_penalty(ordered_workloads[index], rejection_penalty_scale)
                 continue
             candidate = options[index][int(choice)]
             workload = ordered_workloads[index]
@@ -133,6 +136,6 @@ def genetic_algorithm(
         plan = fallback
     plan.solver_objective = sum(
         item.normalized_cost for item in plan.placements
-    ) + rejection_cost_for_plan(plan, ordered_workloads)
+    ) + rejection_cost_for_plan(plan, ordered_workloads, rejection_penalty_scale)
     plan.decision_time_ms = (perf_counter() - started) * 1000.0
     return plan

@@ -58,10 +58,11 @@ The trace-based runner uses Azure-derived CPU and memory demands, while runtime,
 - [Edge capacity study](edgecapacitystudy.md): 30 paired seeds across very low, low, baseline, and high edge CPU and memory capacity.
 - [Resource-pressure baseline](resourcepressurestudy.md): the original overload experiment, where optimizer fallbacks obscured the comparison.
 - [Explicit rejection study](rejectionstudy.md): shared priority-aware rejection in QUBO, Genetic Algorithm, and MILP, followed by a paired 30-seed rerun.
+- [Rejection-cost sensitivity](rejectionsensitivity.md): 1,080 paired optimizer runs across three penalty multipliers and four demand levels, using fixed-work CA-QIS annealing.
 
 ## Reproducing the trace runs
 
-The trace examples below require local processed data files. Most generated outputs are written to `results/` and remain local; the resource-pressure baseline and rejection runs, their summary tables, paired tests, and comparison table are intentionally committed so those findings can be inspected.
+The trace examples below require local processed data files. Most generated outputs are written to `results/` and remain local; the resource-pressure baseline, explicit-rejection, and rejection-sensitivity runs, their summary tables, paired tests, and comparison table are intentionally committed so those findings can be inspected.
 
 ```powershell
 python experiments/download_grid_intensity.py
@@ -73,7 +74,7 @@ The workload-size study has its own analysis script: `experiments/analyze_worklo
 
 ## What we still need to test
 
-Beyond the studies listed above, we still need to examine node capacity balance, carbon-signal variability, and search budget. We should also test when a classical fallback is a better choice than spending time in the CA-QIS search.
+Beyond the studies listed above, we still need to examine node capacity balance, carbon-signal variability, and search budget. We should also model the lifecycle of deferred work across scheduling epochs, including queue aging, retries, and starvation prevention, and test when a classical fallback is a better choice than spending time in the CA-QIS search.
 
 ## Limits of the current evidence
 
