@@ -1,4 +1,4 @@
-﻿# CA-QIS vs MILP Gap Diagnosis (Pilot)
+# CA-QIS vs MILP Gap Diagnosis (Pilot)
 
 ## Question
 Does CA-QIS lose objective quality because its QUBO candidate space differs from MILP, or because the heuristic search fails to reach good feasible placements?
@@ -39,5 +39,5 @@ A targeted seed-3 local-refinement sweep (single seed only) found that a 1-secon
 Evidence suggests the main issue is search quality/local minima for difficult cases, rather than the objective or candidate space being different. However, this diagnosis is not conclusive: only ten seeds were inspected and the large gap may be seed-specific. Avoid increasing runtime or enabling three-way moves based on these pilots. A better next step is a robust assignment-repair mechanism for decoded QUBO plans (or a hybrid repair seeded by MILP-like local moves), with explicit tests that it preserves feasibility and fills workloads when possible, followed by a paired multi-seed evaluation. Do not claim CA-QIS equals or outperforms MILP; MILP is the reference optimum when it finishes successfully.
 
 ## Reproduction
-The scripts `experiments/diagnose_optimizer_gap.py` and `experiments/compare_annealing_budget_gap.py` reproduce the paired checks from local trace/carbon inputs. The raw Azure trace and carbon source files are not committed; follow `docs/dataset-provenance.md` and the experiment runner's input paths. Diagnostic outputs are saved locally under `results/` and are derived experiment results.
+The scripts `experiments/diagnose_optimizer_gap.py` and `experiments/compare_annealing_budget_gap.py` reproduce the paired checks from local trace/carbon inputs. The raw Azure trace and carbon source files are not committed; follow `docs/dataset-notes.md` and the experiment runner's input paths. Diagnostic outputs are saved locally under `results/` and are derived experiment results.
 

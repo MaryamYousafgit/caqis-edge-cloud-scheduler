@@ -1,104 +1,84 @@
-# CA-QIS
+# CA-QIS Edge-Cloud Scheduler
 
-**Carbon-Aware Hybrid Classical and Quantum-Inspired Scheduling for Containerized Edgeâ€“Cloud Workloads**
+**Carbon-aware scheduling for edge and cloud workloads, using classical and quantum-inspired methods.**
 
-CA-QIS is a research prototype for evaluating whether carbon-aware placement and a bounded QUBO-based simulated-annealing policy can improve the scheduling of containerized workloads across heterogeneous edgeâ€“cloud nodes without violating resource, deadline, or service constraints.
+This repository contains the software and experiments for my MS Software Engineering research project at NUST. The goal is to explore whether scheduling workloads according to regional carbon intensity can reduce estimated emissions while still meeting resource and deadline requirements.
 
-This repository accompanies an SE-860 Advanced Software Engineering research project. It is an experimental software artifact: claims about performance will be made only from reproducible runs and measured or explicitly modelled data.
+CA-QIS is a research prototype and simulator. Its quantum-inspired optimizer is a classical algorithm; this project does not claim quantum hardware or quantum speedup.
 
-## Research questions
+## What the project is trying to answer
 
-- **RQ1 â€” Carbon impact:** How does carbon-aware scheduling change operational emissions per successfully completed workload relative to carbon-agnostic scheduling?
-- **RQ2 â€” Optimizer value:** Does QUBO-based simulated annealing improve solution quality over carbon-aware greedy and genetic-algorithm policies, and what scheduling overhead does it add?
-- **RQ3 â€” Operating conditions:** How do workload intensity, node heterogeneity, carbon-intensity variation, and deadline tightness affect carbon, latency, throughput, and SLA complianceâ€”and when should classical fallback be used?
+- Does using carbon-intensity information reduce estimated carbon compared with carbon-agnostic scheduling?
+- Does the CA-QIS optimizer improve on simpler approaches, and is any improvement worth its extra scheduling time?
+- How do workload size, node differences, carbon changes, and deadlines affect the trade-offs—and when might a simpler method be a better choice?
 
-## Research boundaries
+## What is implemented
 
-The first implementation is a reproducible Python simulation and evaluation harness. A Kubernetes/K3s adapter is a later integration layer, not a prerequisite for validating the scheduling model. Simulated energy values will be labelled as estimates; hardware measurements will be reported separately if available. Simulated annealing is a classical heuristic inspired by annealing, not quantum hardware and not evidence of quantum speedup.
+- Workload and node models, plus checks for resource and deadline feasibility.
+- Round Robin, Minimum Completion Time, Carbon-Aware Greedy, Genetic Algorithm, CA-QIS hybrid, and MILP reference policies.
+- QUBO formulation, simulated annealing, a feasible local-search refinement, and classical fallback.
+- Trace-based experiments, analysis scripts, statistical comparisons, and figures.
 
-## Planned architecture
+The current evaluation is simulation-based. Workload CPU and memory requests are derived from a public Azure trace sample, but execution time, network delay, power, and deadline behavior are modeled. Carbon and energy numbers are estimates—not measurements from physical machines.
 
-1. **Workload and cluster model** â€” workload arrivals, CPU/memory demands, deadlines, node capacities, and node-specific execution/latency estimates.
-2. **Telemetry and carbon adapters** â€” timestamped carbon-intensity traces and energy/power inputs, with provenance and missing-data handling.
-3. **Candidate filter** â€” remove node placements that violate hard resource or deadline constraints.
-4. **Policy engine** â€” default/resource-fit, round-robin, minimum-completion-time, carbon-aware greedy, genetic algorithm, QUBO simulated annealing, and a small-instance MILP reference.
-5. **Independent feasibility validator** â€” reject invalid or stale plans before they can be applied.
-6. **Classical fallback** â€” use a feasible classical policy when the optimizer times out, fails validation, or does not meet the acceptance rule.
-7. **Experiment runner and metrics** â€” paired seeds, common workload/cluster snapshots, raw outputs, summary statistics, and plots.
+## Research documents
 
-## Repository layout
+The docs folder uses shorter, easier-to-read filenames:
 
-- `src/caqis/` â€” application and scheduling implementation
-- `tests/` â€” unit, property, and integration tests
-- `experiments/` â€” reproducible experiment definitions and runners
-- `data/raw/` â€” source traces (do not commit licensed or large raw datasets)
-- `data/processed/` â€” derived, documented datasets
-- `configs/` â€” experiment and cluster configurations
-- `results/` â€” machine-generated outputs
-- `figures/` â€” plots used in reports
-- `docs/` â€” architecture, methodology, decisions, and reproducibility notes
+- [Research plan](docs/plan.md)
+- [Experiment protocol](docs/experiments.md)
+- [Dataset notes](docs/dataset-notes.md)
+- [Carbon data notes](docs/carbon-data.md)
+- [Deadline study](docs/deadline-study.md)
+- [Workload-size study](docs/workload-scale-study.md)
+- [Local-search results](docs/local-search.md)
+- [Optimizer tests](docs/optimizer-tests.md)
+- [Report outline](docs/report-outline.md)
 
-## Getting started
+## Running the project
 
-The project targets Python 3.10 or newer.
+From the project folder in Windows PowerShell:
 
 ```powershell
-# From D:\CA-QIS-Research
 .\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
-pytest
+pytest -q
+ruff check src tests experiments
 ```
 
-The Azure trace sample and the 2025 carbon-intensity files are local research inputs and are intentionally excluded from Git. See `docs/dataset-provenance.md` and `docs/carbon-data-acquisition.md` for sources, checksums, missing-hour policy, and licensing caveats.
+A small synthetic benchmark can be run with:
+
+```powershell
+python experiments\run_benchmark.py --seeds 3 --workloads 24
+```
+
+Trace-driven experiments require the processed workload and carbon files to be present locally. See the dataset and experiment notes before running them. Raw input files and generated CSV results are excluded from Git.
+
+## Latest experiment
+
+The workload-size study compares 12, 24, 36, and 48 workloads across 30 seeds and six policies (720 policy runs). Its report and plots are in [workload-scale-study.md](docs/workload-scale-study.md).
+
+The results are mixed. CA-QIS can reduce estimated carbon compared with the carbon-aware greedy policy in some settings, but it does not consistently outperform GA or MILP. It also takes longer to make scheduling decisions. That limitation is part of the research, not something to hide.
+
+## Repository structure
+
+- `src/caqis/` — scheduling code and models
+- `tests/` — automated tests
+- `experiments/` — experiment runners and analysis scripts
+- `data/` — input data (local, not all committed)
+- `results/` — generated experiment results (local)
+- `figures/` — figures used in the project
+- `docs/` — project notes and experiment reports
 
 ## Research integrity
 
-- No benchmark result is written into the paper before it is generated by the versioned experiment code.
-- Every run records its configuration, random seed, software version, and data provenance.
-- Baselines receive the same workload traces and cluster state.
-- Failed, infeasible, and deadline-missed workloads are reported rather than silently discarded.
-- Hardware measurements and model-derived energy estimates are clearly distinguished.
-- Negative or inconclusive findings are retained and discussed.
-
-## Current implementation
-
-The current prototype includes domain models, candidate filtering, an independent validator, Round Robin, Minimum Completion Time, Carbon-Aware Greedy, a genetic-algorithm baseline, a SciPy/HiGHS MILP reference, QUBO construction with binary slack variables, classical simulated annealing, and a hybrid fallback controller.
-
-Run the development checks and a small synthetic pilot:
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\ruff.exe check src tests experiments
-.\.venv\Scripts\python.exe experiments\run_benchmark.py --seeds 3 --workloads 24
-.\.venv\Scripts\python.exe experiments\plot_results.py
-```
-
-The synthetic pilot findings are documented in [docs/pilot-findings.md](docs/pilot-findings.md). They are development evidence, not final research findings.
-
-A trace-driven pilot joins Azure VM CPU/memory requests with the 2025 hourly DE/FR Grid Intensity API series. Download and run it locally (after preparing the Azure sample):
-
-```powershell
-.\.venv\Scripts\python.exe experiments\download_grid_intensity.py
-.\.venv\Scripts\python.exe experiments\run_trace_driven_benchmark.py --seeds 30 --workloads 24 --output results\trace_driven_30seed_2025.csv
-.\.venv\Scripts\python.exe experiments\analyze_pilot.py --input results\trace_driven_30seed_2025.csv
-```
-
-The current 30-seed pilot summary is in [docs/trace-driven-pilot-findings.md](docs/trace-driven-pilot-findings.md). It is exploratory and not final evidence. The objective-weight and 100-seed pair-swap ablations are documented in [docs/optimizer-ablation.md](docs/optimizer-ablation.md). The deterministic local-search refinement and its paired 100-seed results are in [docs/local-search-refinement.md](docs/local-search-refinement.md). A new 30-seed-per-condition deadline-slack study (1.25x, 2x, 4x; 24 workloads; six policies) is documented in [docs/deadline-sensitivity-findings.md](docs/deadline-sensitivity-findings.md), with reproducible runner, analyzer, and plot scripts under `experiments/`. A balanced 30-seed workload-intensity sweep at 12, 24, 36, and 48 workloads (720 policy runs) is documented in [docs/workload-intensity-sensitivity.md](docs/workload-intensity-sensitivity.md), with summary analysis and plots generated by `experiments/analyze_workload_scale.py`.
-
-This experiment uses trace-derived CPU/memory requests but simulated runtime, network, power, and deadline models. The Azure trace and European grid data are not geographically matched. The carbon-data outputs are excluded from Git pending confirmation of output-data reuse terms. See `docs/experiment-protocol.md`.
+- All policies receive comparable inputs in each paired scenario.
+- Results must come from the versioned experiment scripts.
+- Failed and incomplete workloads are included in reporting.
+- Simulated and measured values are kept clearly separate.
+- Negative and inconclusive findings are reported.
+- The project does not claim quantum advantage.
 
 ## Status
 
-Working research prototype under active development. The next stage is improving and stress-testing the QUBO search, expanding the workload/carbon experiment matrix, and adding documented trace adapters. The Kubernetes/K3s integration remains a later, opt-in stage.
-
-
-The resource-quantization diagnostic and numerical-stability correction are documented in [docs/quantization-diagnostic.md](docs/quantization-diagnostic.md). The trace-driven runner uses separate CPU and memory quanta chosen to represent the processed Azure sample; change these values and re-run the feasibility diagnostic when using a different workload dataset.
-
-
-Annealing restart sensitivity is reported in [docs/restart-sensitivity.md](docs/restart-sensitivity.md). Under a fixed 500 ms annealing budget, 2, 4, and 8 restarts did not significantly improve carbon over one restart in a paired 30-seed pilot; the default remains one restart.
-
-
-An optional three-workload coordinated-move neighborhood is available with `--enable-three-way-moves`. Its paired 30-seed pilot did not demonstrate a significant improvement, so it remains disabled by default; see [docs/multi-move-neighborhood.md](docs/multi-move-neighborhood.md).
-
-
-Annealing temperature is configurable through the trace benchmark CLI. The paired 30-seed temperature-sensitivity pilot found no evidence that changing the default initial temperature (0.08) improves carbon; see [docs/temperature-sensitivity.md](docs/temperature-sensitivity.md).
+The simulation and experiment pipeline are under active development. The next research step is to test different edge/cloud node capacities and see when CA-QIS is useful, and when a faster classical method should be selected instead.
