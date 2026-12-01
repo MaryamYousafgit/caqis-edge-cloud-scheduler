@@ -40,6 +40,10 @@ results/*
 !results/rejection_sensitivity_runs.csv
 !results/rejection_sensitivity_summary.csv
 !results/rejection_sensitivity_tests.csv
+!results/lifecycle_summary.csv
+!results/lifecycle_policy_summary.csv
+!results/lifecycle_tests.csv
+!results/lifecycle_workloads.csv
 figures/*
 !figures/.gitkeep
 !figures/deadline_sensitivity_carbon.png
@@ -61,6 +65,12 @@ figures/*
 !figures/rejectionsensitivitycarbon.png
 !figures/rejectionsensitivitydeferrals.png
 !figures/rejectionsensitivitytime.png
+!figures/lifecyclecarbon.png
+!figures/lifecyclecompletion.png
+!figures/lifecycledeferrals.png
+!figures/lifecyclewait.png
+!figures/lifecycletime.png
+!figures/lifecyclestarvation.png
 
 # Editors and operating systems
 .vscode/
