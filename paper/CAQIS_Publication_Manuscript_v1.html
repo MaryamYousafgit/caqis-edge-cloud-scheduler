@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>Feasibility-Aware Carbon-Conscious Workload Placement</title>
+<style>
+@page { size: A4; margin: 2.1cm 2.0cm 2.0cm 2.0cm; }
+body { font-family: Cambria, Georgia, serif; font-size: 10.5pt; line-height: 1.22; color: #20242a; }
+h1 { font-family: Arial, sans-serif; font-size: 17pt; color: #17324d; margin-top: 22pt; margin-bottom: 8pt; }
+h2 { font-family: Arial, sans-serif; font-size: 13pt; color: #24445e; margin-top: 15pt; margin-bottom: 6pt; }
+h3 { font-family: Arial, sans-serif; font-size: 11pt; color: #24445e; margin-top: 10pt; margin-bottom: 4pt; }
+p { margin: 0 0 7pt 0; text-align: justify; }
+ul,ol { margin-top: 2pt; margin-bottom: 8pt; }
+li { margin-bottom: 3pt; }
+.title { font-family: Arial, sans-serif; font-size: 24pt; font-weight: bold; color: #17324d; text-align: center; margin-top: 70pt; line-height: 1.12; }
+.subtitle { font-family: Arial, sans-serif; font-size: 13pt; color: #51697b; text-align: center; margin: 16pt 30pt 28pt 30pt; }
+.auth { text-align: center; font-family: Arial, sans-serif; font-size: 10.5pt; margin-bottom: 5pt; }
+.abstract { border-left: 3px solid #55738c; padding-left: 12pt; margin: 10pt 0 14pt 0; }
+.keywords { font-size: 9.5pt; margin-top: 10pt; }
+table { border-collapse: collapse; width: 100%; margin: 8pt 0 12pt 0; font-size: 8.8pt; }
+th { background: #e9eff4; color: #17324d; font-family: Arial, sans-serif; font-weight: bold; border: 1px solid #9eabb6; padding: 5pt; text-align: left; }
+td { border: 1px solid #b8c1c9; padding: 4.5pt; vertical-align: top; }
+.caption { font-size: 9pt; color: #384c5d; font-style: italic; text-align: center; margin: 4pt 0 10pt 0; }
+.figure { text-align: center; margin: 10pt 0 3pt 0; }
+.figure img { max-width: 96%; height: auto; }
+.eq { text-align: center; font-family: Cambria Math, Cambria, serif; margin: 8pt 15pt; font-size: 10.5pt; }
+.small { font-size: 9pt; color: #46535f; }
+.ref { font-size: 9pt; margin-left: 20pt; text-indent: -20pt; text-align: left; margin-bottom: 5pt; }
+.pagebreak { page-break-before: always; }
+</style></head><body>
+
+<div class="title">Feasibility-Aware Carbon-Conscious Workload Placement in Edge–Cloud Systems</div>
+<div class="subtitle">A QUBO-based hybrid heuristic with explicit deferral, independent validation and trace-informed evaluation</div>
+<p class="auth"><b>Author:</b> [Author name and contact to be completed]</p>
+<p class="auth"><b>Affiliation:</b> NUST, College of Electrical &amp; Mechanical Engineering, Pakistan [confirm author affiliation]</p>
+<p class="auth"><b>Manuscript type:</b> Original research article — simulation-based software engineering study</p>
+<p class="auth"><b>Version:</b> Publication-oriented revision, 1 December 2026</p>
+<p class="small" style="text-align:center;margin-top:28pt">This manuscript is prepared in a generic single-column journal format. Final layout, declarations and reference style must be adapted to the selected journal or conference.</p>
+
+<h2>Abstract</h2>
+<div class="abstract">
+<p>Carbon-aware workload placement in edge–cloud systems must balance resource feasibility, service outcomes and the emissions intensity associated with electricity use. A scheduler that minimizes modeled carbon without accounting for deferred work can appear environmentally efficient simply because it completes fewer workloads. This paper presents CA-QIS, a software prototype that formulates workload-to-node placement as a quadratic unconstrained binary optimization (QUBO) problem and searches the resulting binary state space using classical simulated annealing. The implementation includes candidate filtering, normalized carbon–latency–energy costs, explicit workload deferral variables, binary capacity slack, a greedy warm start, feasible-state search, deterministic local refinement, independent plan validation and a classical fallback.</p>
+<p>The evaluation uses CPU and memory demand from a deterministic 10,000-record sample of the Microsoft Azure Trace for Packing 2020 and hourly 2025 location-based grid-intensity observations for the Germany–Luxembourg and France bidding zones. These sources are not geographically matched. Runtime, network delay, node power and deadlines are simulator assumptions; therefore, reported latency, energy and carbon are modeled outcomes rather than measurements of a deployed system. Experiments include a 100-seed primary comparison, workload-scale and deadline-sensitivity studies, a 1,080-run rejection-cost experiment and a four-epoch deferred-work simulation.</p>
+<p>In the primary benchmark, mean modeled carbon per completed workload was 0.203 µg CO₂e for CA-QIS, compared with 0.302 µg for carbon-aware greedy, 0.177 µg for the genetic algorithm and 0.175 µg for the MILP reference. Paired bootstrap intervals and tie-aware non-parametric tests indicate lower modeled carbon than greedy but higher modeled carbon than GA and MILP. Mean decision time was 551 ms for CA-QIS, compared with 289 ms for GA and 11 ms for MILP. The results therefore do not support a claim of optimizer superiority. They show that the proposed QUBO pipeline is implementable and that explicit deferral costs materially affect the carbon–completion trade-off, while also exposing substantial solver overhead. The study is a reproducible simulation investigation, not evidence of quantum advantage or production carbon savings.</p>
+</div>
+<p class="keywords"><b>Keywords:</b> edge–cloud computing; carbon-aware scheduling; workload placement; QUBO; simulated annealing; resource allocation; deferral; reproducible simulation.</p>
+
+<h1>1. Introduction</h1>
+<p>Cloud and edge platforms increasingly operate as a continuum of heterogeneous resources. Workloads may be placed on local gateways, regional edge nodes or remote cloud infrastructure. Placement decisions affect resource contention, communication delay and the energy required to execute a task. They can also affect modeled operational emissions because the carbon intensity of electricity differs across locations and changes over time.</p>
+<p>Carbon-aware scheduling uses electricity-emissions information to influence where or when computation is performed. Recent work has investigated spatio-temporal workload shifting, edge placement, serverless scheduling, renewable-aware allocation and robust optimization under uncertain carbon signals [1]–[8]. These studies make clear that carbon minimization cannot be evaluated in isolation: latency, deadlines, capacity and the amount of useful work completed must be reported alongside emissions.</p>
+<p>A particularly important accounting problem arises when a scheduler can defer or reject work. A policy can lower total emissions by declining to execute difficult workloads. That outcome is not necessarily an improvement in service or resource efficiency. The evaluation must therefore distinguish total emissions from emissions per completed workload and report completion, deferrals and scheduler overhead.</p>
+<p>This paper investigates a hybrid QUBO-based placement prototype, CA-QIS. It does not claim that carbon-aware placement or QUBO optimization is novel in isolation. The intended contribution is narrower: an implemented placement formulation that makes deferral explicit, uses conservative resource quantization, searches with a feasible classical annealing process, validates the decoded plan independently, and evaluates service–carbon trade-offs across several controlled scenarios.</p>
+
+<h2>1.1 Research questions</h2>
+<ol>
+<li><b>RQ1:</b> How does CA-QIS compare with heuristic, genetic and MILP baselines in modeled carbon, completion and decision time?</li>
+<li><b>RQ2:</b> How do workload size and deadline slack affect the observed policy trade-offs?</li>
+<li><b>RQ3:</b> How sensitive are completion and modeled emissions to the explicit deferral penalty?</li>
+<li><b>RQ4:</b> How does deferral across multiple scheduling epochs affect completion, waiting and modeled carbon?</li>
+</ol>
+
+<h2>1.2 Contributions and scope</h2>
+<p>The study contributes (i) a QUBO placement implementation with assignment, deferral and capacity-slack variables; (ii) a greedy-warm-started classical simulated-annealing search with feasible local refinement; (iii) independent feasibility validation and a fallback policy; and (iv) an empirical evaluation that reports carbon estimates together with service outcomes and decision overhead. The term <i>quantum-inspired</i> refers only to the binary optimization representation and annealing-style search [17]. All experiments run on conventional classical hardware; no quantum processor, quantum speedup or quantum advantage is claimed.</p>
+
+<h1>2. Related Work</h1>
+<p>Carbon-aware workload scheduling has developed along spatial and temporal dimensions. Asadov et al. reviewed research on spatio-temporal workload shifting in edge–cloud environments and identified recurring challenges in network-energy accounting, power modelling, forecasting and reproducibility [1]. Bahreini et al. studied carbon-aware workload dispatch in geographically distributed cloud systems [2], while Caspian explored carbon-aware scheduling in multi-cluster Kubernetes environments [3]. DECA considered energy- and carbon-aware application placement in edge clouds using prediction-based search and fuzzy reasoning [4]. Kristiansson et al. examined carbon-aware scheduling for cyber-physical systems in the edge–cloud continuum and highlighted that high utilization can reduce the benefit of temporal shifting [5].</p>
+<p>Recent work further raises the standard for evaluation. Zhu et al. critically examined whether energy efficiency necessarily implies carbon awareness in serverless edge scheduling [6]. QHRMOF combines quantum-inspired multi-objective optimization with cloud scheduling, showing that the use of quantum-inspired terminology alone is not a novelty claim [7]. In 2026, carbon-aware scheduling studies have expanded to distributionally robust optimization, energy-harvesting edge systems and multi-objective rolling-horizon methods [8]–[10]. These methods differ in objective, infrastructure assumptions and uncertainty treatment, but collectively demonstrate that carbon-aware scheduling is an active and competitive field.</p>
+<p>Research on sustainable serverless and edge–cloud systems also emphasizes reproducible simulation and heterogeneous workload evaluation. EcoKube, for example, presents a configurable simulation workflow for comparing carbon-aware scheduling policies before deployment [11]. CA-QIS is narrower: it evaluates a QUBO-based batch-placement policy under a small four-node simulated topology. It does not include live Kubernetes integration, temporal workload shifting, carbon forecasting, renewable generation, storage or migration-energy optimization.</p>
+
+<table>
+<tr><th>Study</th><th>Focus</th><th>Relationship to this work</th></tr>
+<tr><td>Ahvar et al. [4]</td><td>Energy/carbon-aware application placement in edge clouds</td><td>Related placement problem; different search and application-component model</td></tr>
+<tr><td>Bahreini et al. [2]</td><td>Carbon-aware workload dispatcher</td><td>Related cloud dispatch objective; different optimization formulation</td></tr>
+<tr><td>Bahreini et al. [3]</td><td>Caspian multi-cluster Kubernetes scheduler</td><td>More deployment-oriented; CA-QIS remains a simulator</td></tr>
+<tr><td>Asadov et al. [1]</td><td>Review of spatio-temporal workload shifting</td><td>Provides research context and identifies accounting/reproducibility gaps</td></tr>
+<tr><td>Kristiansson et al. [5]</td><td>Carbon-aware cyber-physical edge–cloud scheduling</td><td>Motivates tests under capacity pressure; different workload model</td></tr>
+<tr><td>Zhu et al. [6]</td><td>Energy efficiency versus carbon awareness in serverless edge</td><td>Supports separate reporting of energy and emissions</td></tr>
+<tr><td>Ruparel [8]; Fu et al. [9]</td><td>Robust cloud scheduling and energy-harvesting edge offloading</td><td>Recent alternatives with richer uncertainty/energy models than CA-QIS</td></tr>
+</table>
+<p class="caption">Table 1. Selected related work and the specific scope distinction relevant to CA-QIS.</p>
+
+<h1>3. System Model and Problem Formulation</h1>
+<h2>3.1 Workloads, nodes and candidate feasibility</h2>
+<p>Let W denote the set of workloads and N the set of heterogeneous nodes. Each workload i has CPU and memory demands, a service class, a relative deadline and a simulated runtime estimate for each candidate node. Each node j has CPU and memory capacity, a region and idle/maximum power parameters. A carbon adapter supplies hourly location-based intensity for each simulated region.</p>
+<p>A candidate workload–node pair is retained only if the workload fits the node individually, the required model inputs exist, and the estimated runtime plus network delay satisfies the relative deadline. Aggregate capacity is enforced later by the optimizer and the independent validator. These are simulator constraints; they are not measured service-level guarantees.</p>
+
+<h2>3.2 Energy and carbon model</h2>
+<p>The prototype estimates incremental dynamic CPU power for workload i on node j as:</p>
+<div class="eq">P<sub>dyn</sub>(i,j) = [P<sub>max</sub>(j) − P<sub>idle</sub>(j)] × min(CPU<sub>i</sub>/CPU<sub>cap</sub>(j), 1).</div>
+<p>For runtime t(i,j) in seconds, estimated incremental energy in kWh is:</p>
+<div class="eq">E(i,j) = P<sub>dyn</sub>(i,j) × t(i,j) / 3,600,000.</div>
+<p>If I(z,t) is the location-based carbon intensity in gCO₂e/kWh for region z at time t, modeled operational carbon is:</p>
+<div class="eq">G(i,j) = E(i,j) × I(region(j), time).</div>
+<p>This model excludes idle energy, scheduler energy, facility overhead, network energy and embodied emissions. It is an incremental IT-energy estimate, not a complete data-centre footprint or a physical measurement.</p>
+
+<h2>3.3 Multi-criteria candidate cost</h2>
+<p>Carbon, latency and energy are normalized over the candidate set using min–max scaling. The configured placement cost is:</p>
+<div class="eq">C(i,j) = 0.60 G<sub>norm</sub>(i,j) + 0.25 L<sub>norm</sub>(i,j) + 0.15 E<sub>norm</sub>(i,j).</div>
+<p>The weights are design parameters rather than values calibrated from a production operator. This distinction matters: different weights can change the optimizer ranking, and the reported results should not be interpreted as universally optimal preferences.</p>
+
+<h2>3.4 Binary decision variables and constraints</h2>
+<p>For each feasible workload–node pair, x<sub>ij</sub> ∈ {0,1} indicates placement. For each workload with at least one candidate, r<sub>i</sub> ∈ {0,1} indicates deferral. Binary slack variables b encode unused quantized CPU and memory capacity. Assignment is represented by:</p>
+<div class="eq">Σ<sub>j</sub> x<sub>ij</sub> + r<sub>i</sub> = 1, &nbsp; ∀i.</div>
+<p>For resource q on node j, workload demand is rounded upward and capacity downward using quantum Δ<sub>q</sub>:</p>
+<div class="eq">d<sub>iq</sub> = ceil(request<sub>iq</sub>/Δ<sub>q</sub>), &nbsp; K<sub>jq</sub> = floor(capacity<sub>jq</sub>/Δ<sub>q</sub>).</div>
+<div class="eq">Σ<sub>i</sub> d<sub>iq</sub>x<sub>ij</sub> + Σ<sub>k</sub>2<sup>k</sup>b<sub>jqk</sub> = K<sub>jq</sub>, &nbsp; ∀j,q.</div>
+<p>Conservative rounding prevents encoded capacity from exceeding the quantized limit but can exclude placements that are feasible in the original continuous-valued model. A diagnostic therefore compared coarse quanta with trace-specific rational quanta of 1/65 CPU core and 1/1125 GB memory for the selected Azure-derived sample.</p>
+
+<h2>3.5 Deferral cost and QUBO objective</h2>
+<p>The base deferral cost depends on service class and urgency:</p>
+<div class="eq">P<sub>reject</sub>(i) = 0.35 + 0.45 p(class<sub>i</sub>) + 0.20 u(i),</div>
+<p>where the class weights are 2.0 for safety-critical, 1.25 for interactive, 0.65 for batch and 1.0 by default. Urgency is the fastest estimated runtime plus network delay divided by the relative deadline, capped at one. A multiplier λ ∈ {0.5, 1, 2} is used in the sensitivity experiment. These values encode a preference, not a probability or a hard service guarantee.</p>
+<p>The binary objective combines placement cost, deferral cost and squared constraint penalties:</p>
+<div class="eq">E(z) = Σ<sub>i,j</sub>C(i,j)x<sub>ij</sub> + λΣ<sub>i</sub>P<sub>reject</sub>(i)r<sub>i</sub><br/>
++ ρΣ<sub>i</sub>(Σ<sub>j</sub>x<sub>ij</sub> + r<sub>i</sub> − 1)²<br/>
++ ρΣ<sub>j,q</sub>(Σ<sub>i</sub>d<sub>iq</sub>x<sub>ij</sub> + Σ<sub>k</sub>2<sup>k</sup>b<sub>jqk</sub> − K<sub>jq</sub>)².</div>
+<p>The implementation chooses ρ = max(1, sum of objective coefficients + 1), unless supplied explicitly. The expanded QUBO matrix omits constants, while the energy evaluator computes the objective and squared residuals directly. This avoids cancellation in large penalty terms after fine-grained quantization.</p>
+
+<h1>4. CA-QIS Architecture and Solver</h1>
+<p>The hybrid engine first constructs and validates a Carbon-Aware Greedy plan. This becomes a feasible warm start for classical simulated annealing. The annealer uses a Metropolis acceptance rule: a worsening move with energy increase ΔE is accepted with probability exp(−ΔE/T), where T decreases geometrically from the configured initial to final temperature. The primary configuration uses one restart, initial/final temperatures of 0.08/0.001, a 500 ms annealing budget and pairwise exchanges. Three-way moves are disabled.</p>
+<p>Deterministic local refinement then evaluates feasible single-workload relocations and pairwise node exchanges. The best candidate is decoded and independently checked for assignment uniqueness, missing/overlapping workload records, deadline feasibility and aggregate CPU/memory capacity. If solver setup or validation fails, the engine returns the validated greedy plan and records fallback. A low QUBO energy is not accepted as proof of operational feasibility.</p>
+<div class="figure"><img src="file:///D:/CA-QIS-Research/paper/publication_figures/architecture.png" width="680"></div>
+<p class="caption">Figure 1. Implemented CA-QIS pipeline and simulation boundary. The system returns a validated placement plan or a validated greedy fallback; no live cluster is controlled.</p>
+
+<h1>5. Experimental Method</h1>
+<h2>5.1 Workload and carbon inputs</h2>
+<p>Workload CPU and memory demands are drawn from a deterministic 10,000-record sample of the Microsoft Azure Trace for Packing 2020 [12], [13]. The sample uses snapshot day seven, machine type 16, high-priority requests, excludes right-censored requests with null end times, and is reservoir-sampled from 252,647 eligible requests using seed 42. The trace provides VM resource requests and residence information; it does not provide application execution time for the simulated tasks. CPU and memory fractions are normalized using reference scales of 16 vCPU and 64 GiB. These are experimental scaling assumptions, not claims about the anonymized physical machine specification.</p>
+<p>Carbon inputs are hourly 2025 location-based gCO₂e/kWh observations from the Grid Intensity API for the Germany–Luxembourg (DE) and France (FR) bidding zones [14]. The API identifies ENTSO-E generation data as its upstream source and IPCC AR6 lifecycle median emission factors as its emissions basis [15], [16]. Acquisition completed on 27 November 2026. The dataset contains 8,760 DE rows and 8,756 FR rows; four French timestamps are missing and are not imputed. Paired analyses use the 8,756 common UTC hours. The API's source-code MIT licence does not establish a licence for the returned data; raw data remain local pending clarification of redistribution rights.</p>
+<p>The Azure workload trace and European carbon series are geographically unmatched. The study therefore uses them as controlled simulation inputs, not as a historical replay of Azure execution in either bidding zone. The four-node simulated topology comprises an edge and a cloud tier in each region.</p>
+
+<h2>5.2 Baselines and experimental designs</h2>
+<table>
+<tr><th>Study</th><th>Design</th><th>Purpose</th></tr>
+<tr><td>Primary comparison</td><td>100 paired seeds; 24 workloads; six policies</td><td>Compare carbon, completion, p95 simulated latency and decision time</td></tr>
+<tr><td>Workload scale</td><td>30 seeds at 12, 24, 36 and 48 workloads</td><td>Examine batch-size sensitivity</td></tr>
+<tr><td>Deadline sensitivity</td><td>30 paired seeds; 24 workloads; slack multipliers 1.25, 2 and 4</td><td>Vary deadline slack while retaining shared scenarios</td></tr>
+<tr><td>Deferral-cost sensitivity</td><td>1,080 runs: 30 seeds × 4 demand levels × 3 penalty multipliers × 3 optimizers</td><td>Measure completion/carbon trade-off under resource pressure</td></tr>
+<tr><td>Deferred-work lifecycle</td><td>30 seeds; four epochs; 24 new arrivals per epoch; six policies</td><td>Study retries, aging and expiration in a queue simulation</td></tr>
+</table>
+<p class="caption">Table 2. Summary of the implemented experimental programme.</p>
+<p>The six policies are Round Robin, Minimum Completion Time, Carbon-Aware Greedy, Genetic Algorithm (GA), CA-QIS and a MILP reference solved using SciPy/HiGHS. The primary comparison uses a 500 ms CA-QIS annealing budget and 20 ms local-search budget. GA uses population 40 and 60 generations in the deadline experiment; MILP uses a 5-second limit. The optimizers do not share an identical computational budget. This is reported as a limitation and motivates a separate common-budget study before submission to a venue that expects strict solver-budget parity.</p>
+
+<h2>5.3 Metrics and statistical analysis</h2>
+<p>Metrics include completion rate, total modeled operational carbon, modeled carbon per completed workload, p95 simulated completion latency, explicit deferrals, fallback frequency and scheduler decision time. Carbon per completed workload is interpreted together with completion because a policy can reduce total carbon by completing less work. Decision time measures scheduling computation, not task execution time.</p>
+<p>The primary statistical audit pairs observations by seed. It reports paired mean differences, 30,000-resample paired bootstrap 95% confidence intervals, paired t-tests, Wilcoxon signed-rank tests using Pratt's zero-difference handling, sign tests and Holm adjustment across the three planned comparator tests within each metric. The distribution contains many exact ties; consequently, effect sizes, tie counts and confidence intervals are reported alongside p-values. Seeds quantify variability within this finite scenario generator and are not independent draws from the global population of cloud workloads.</p>
+
+<h1>6. Results</h1>
+<h2>6.1 Primary 100-seed comparison</h2>
+<table>
+<tr><th>Policy</th><th>Completion</th><th>Modeled carbon / completed workload (µg CO₂e)</th><th>Total modeled carbon (mg/scenario)</th><th>Decision time (ms)</th></tr>
+<tr><td>Round Robin</td><td>99.79%</td><td>0.645</td><td>15.415</td><td>1.28</td></tr>
+<tr><td>Minimum Completion Time</td><td>99.71%</td><td>0.560</td><td>13.391</td><td>1.24</td></tr>
+<tr><td>Carbon-Aware Greedy</td><td>99.79%</td><td>0.302</td><td>7.203</td><td>1.14</td></tr>
+<tr><td>Genetic Algorithm</td><td>99.83%</td><td>0.177</td><td>4.208</td><td>289.28</td></tr>
+<tr><td>CA-QIS</td><td>99.83%</td><td>0.203</td><td>4.844</td><td>551.07</td></tr>
+<tr><td>MILP reference</td><td>99.83%</td><td>0.175</td><td>4.154</td><td>11.17</td></tr>
+</table>
+<p class="caption">Table 3. Primary benchmark means across 100 paired seeds. Carbon values are model outputs, not metered emissions. Decision time is mean scheduler computation per scenario.</p>
+<div class="figure"><img src="file:///D:/CA-QIS-Research/paper/publication_figures/primary_carbon.png" width="650"></div>
+<p class="caption">Figure 2. Modeled carbon per completed workload. Error bars show between-seed standard deviations; the distribution is skewed and tie-heavy, so inference uses paired seed-level analysis.</p>
+<div class="figure"><img src="file:///D:/CA-QIS-Research/paper/publication_figures/primary_decision_time.png" width="650"></div>
+<p class="caption">Figure 3. Scheduler decision time on a logarithmic scale. CA-QIS has substantially greater overhead than the greedy policies and MILP reference in this small-instance benchmark.</p>
+<p>CA-QIS reduced the aggregate mean carbon-per-completed-workload value by approximately 32.7% relative to Carbon-Aware Greedy. However, its mean was approximately 15.0% higher than GA and 16.5% higher than MILP. Completion was effectively identical across CA-QIS, GA and MILP in this benchmark. The main practical disadvantage is decision overhead: CA-QIS averaged 551 ms, compared with 289 ms for GA and 11 ms for MILP.</p>
+
+<h2>6.2 Resource quantization diagnostic</h2>
+<p>Conservative rounding can make a binary resource model more restrictive than the original continuous capacity model. In the 100-scenario diagnostic, 29 MILP reference plans exceeded at least one encoded node-resource limit under the coarse 0.01-core/0.01-GB quanta, despite passing the continuous-capacity validator. The maximum observed overage was 0.16 resource units. Trace-specific rational quanta (1/65 CPU core and 1/1125 GB memory) removed these encoded-limit violations in the 100 tested reference plans. In a paired 100-seed CA-QIS comparison, the trace-specific setting reduced mean modeled carbon per completed workload from 0.209 to 0.203 µg (approximately 2.69%) without changing mean completion (99.833%). Mean decision time increased by about 10 ms. This is a trace-specific representational correction, not evidence that the optimizer is generally more accurate or superior.</p>
+
+<h2>6.3 Paired statistical comparison</h2>
+<table>
+<tr><th>Comparator</th><th>Mean paired difference CA-QIS − comparator (µg CO₂e)</th><th>Paired bootstrap 95% CI (µg)</th><th>CA-QIS better / tie / worse</th><th>Holm-adjusted Wilcoxon p</th></tr>
+<tr><td>Carbon-Aware Greedy</td><td>−0.0988</td><td>[−0.1272, −0.0720]</td><td>41 / 59 / 0</td><td>1.45 × 10⁻⁷</td></tr>
+<tr><td>Genetic Algorithm</td><td>+0.0265</td><td>[+0.0063, +0.0543]</td><td>1 / 60 / 39</td><td>5.47 × 10⁻⁹</td></tr>
+<tr><td>MILP reference</td><td>+0.0288</td><td>[+0.0080, +0.0572]</td><td>1 / 59 / 40</td><td>3.45 × 10⁻⁹</td></tr>
+</table>
+<p class="caption">Table 4. Paired comparison for modeled carbon per completed workload. Differences are calculated as CA-QIS minus comparator; negative values favour CA-QIS.</p>
+<div class="figure"><img src="file:///D:/CA-QIS-Research/paper/publication_figures/paired_effects.png" width="650"></div>
+<p class="caption">Figure 4. Paired mean differences and bootstrap intervals. Exact ties are common; p-values should not be read without the effect sizes and win/tie/loss counts.</p>
+<p>The paired analysis changes the interpretation of the earlier manuscript. CA-QIS has lower modeled carbon than greedy, but higher modeled carbon than GA and MILP, with intervals excluding zero in this sample. The shared normalized solver objective also favours GA and MILP on average: CA-QIS is worse by 0.0240 (about 1.60% in paired relative terms) against GA and by 0.0277 (about 1.72%) against MILP. These differences are small in absolute objective units but consistently favour the reference optimizers when the solutions differ. The appropriate conclusion is that CA-QIS is a viable implemented heuristic, not a superior optimizer.</p>
+
+<h2>6.4 Workload-scale and deadline sensitivity</h2>
+<p>In the 30-seed workload-scale experiment, CA-QIS completion declined from 100% at 12 workloads to 97.08% at 48 workloads. Its mean modeled carbon per completed workload increased from 0.151 µg at 12 workloads to 0.438 µg at 48 workloads. At 24, 36 and 48 workloads, GA and MILP generally matched or improved upon CA-QIS carbon estimates. Mean CA-QIS decision time remained around 510–615 ms across the tested batch sizes. These results show that increasing the batch size does not create a performance advantage for the QUBO approach.</p>
+<p>In the deadline study, CA-QIS completion was 99.58% at slack multipliers 1.25 and 2.0, and 100% at 4.0. Its mean modeled carbon per completed workload was 0.220, 0.223 and 0.310 µg respectively. The corresponding greedy values were approximately 0.339, 0.339 and 0.339 µg, while GA and MILP were competitive and often lower. CA-QIS therefore showed a carbon reduction relative to greedy in the tested deadline scenarios, but the advantage was not universal across optimizers. Decision time ranged from approximately 583 to 616 ms.</p>
+
+<div class="figure"><img src="file:///D:/CA-QIS-Research/figures/workload_scale_carbon.png" width="650"></div>
+<p class="caption">Figure 5. Workload-scale experiment: modeled carbon per completed workload across the tested batch sizes and policies.</p>
+<h2>6.5 Deferral-cost sensitivity</h2>
+<p>The 1,080-run experiment varied demand pressure and the deferral multiplier. At high demand, reducing the multiplier from 1.0 to 0.5 lowered mean total modeled carbon by 22.6%, but completion fell by 2.78 percentage points. Increasing the multiplier to 2.0 increased completion by 1.25 points, a difference that did not meet the adjusted 0.05 threshold, while total modeled carbon rose by 15.9%. Similar directional trade-offs appeared at very high and extreme demand. No classical fallback occurred in the fixed-work sensitivity experiment.</p>
+<p>These results show why carbon totals cannot be reported alone. A lower deferral penalty can reduce emissions partly because fewer workloads are accepted. The multiplier is a preference parameter and not a learned or externally calibrated service policy. The study does not establish a universally optimal value.</p>
+
+<div class="figure"><img src="file:///D:/CA-QIS-Research/figures/rejectionsensitivitycarbon.png" width="650"></div>
+<p class="caption">Figure 6. Deferral-penalty sensitivity: modeled carbon per completed workload across demand-pressure levels. Lower emissions must be interpreted with the associated completion and deferral rates.</p>
+<h2>6.6 Deferred-work lifecycle experiment</h2>
+<table>
+<tr><th>Policy</th><th>Completion</th><th>Mean deferrals / job</th><th>Starvation proxy</th><th>Total modeled carbon (g CO₂e)</th><th>Total decision time (ms)</th></tr>
+<tr><td>Round Robin</td><td>83.30%</td><td>0.425</td><td>11.53%</td><td>0.06083</td><td>6.50</td></tr>
+<tr><td>Carbon-Aware Greedy</td><td>81.70%</td><td>0.468</td><td>12.47%</td><td>0.07004</td><td>5.82</td></tr>
+<tr><td>Genetic Algorithm</td><td>82.99%</td><td>0.435</td><td>11.11%</td><td>0.06561</td><td>998</td></tr>
+<tr><td>CA-QIS</td><td>86.84%</td><td>0.340</td><td>8.13%</td><td>0.06278</td><td>10,883</td></tr>
+<tr><td>MILP reference</td><td>87.92%</td><td>0.314</td><td>8.37%</td><td>0.06041</td><td>1,329</td></tr>
+</table>
+<p class="caption">Table 5. Four-epoch queue simulation, averaged over 30 seeds. The starvation proxy is the proportion of workloads deferred at least twice.</p>
+<p>CA-QIS completed more work and reduced repeated deferrals relative to greedy and GA in this deliberately overloaded queue scenario. It also produced 10.36% lower total modeled carbon than greedy. MILP remained stronger in completion and total modeled carbon. CA-QIS required about 10.9 seconds of cumulative scheduler time per lifecycle, much more than greedy and GA. The lifecycle is a queue-and-placement simulation: jobs are counted as completed after modeled placement, and capacity resets at each epoch. It does not model persistent task execution or real reservations.</p>
+
+<h1>7. Discussion</h1>
+<p>The main result is mixed and informative. The QUBO formulation, annealing routine and independent validation pipeline are implementable. The method can reduce modeled carbon relative to a carbon-aware greedy policy under some scenarios, and the deferral-cost experiment demonstrates a measurable trade-off between admission and modeled emissions. However, the primary 100-seed comparison shows that GA and MILP achieve lower modeled carbon per completed workload, with lower decision time in the MILP case. The lifecycle experiment also favours MILP on completion and carbon.</p>
+<p>There are at least three engineering explanations for the optimizer gap. First, the QUBO introduces assignment and slack variables that enlarge the binary state space. Second, penalty magnitudes and resource quantization affect the shape and conditioning of the objective. Third, a finite-time simulated-annealing heuristic is not guaranteed to reach the same solution as a mathematical programming reference. A greedy warm start protects feasibility but does not guarantee improvement over the initial plan. These are plausible mechanisms, not proven causal explanations; targeted ablations and controlled common-budget experiments are required.</p>
+<p>The results also suggest that a more expensive optimizer should not automatically be used for every scheduling decision. A future controller could select a heuristic, MILP or CA-QIS based on batch size, candidate density, resource pressure and available decision time. The present implementation does not include such an adaptive solver-selection policy.</p>
+
+<h1>8. Threats to Validity and Limitations</h1>
+<h2>8.1 Construct validity</h2>
+<p>Runtime, network delay, deadlines and node power are simulator assumptions. The Azure trace supplies resource-request information, not measured application execution time. The carbon estimate multiplies incremental dynamic CPU energy by location-based average grid intensity. It excludes idle energy, facility overhead, network energy, scheduler energy and embodied emissions. No physical power meter or live cluster is used.</p>
+<h2>8.2 Internal validity</h2>
+<p>Results depend on objective weights, deferral penalties, quantization, annealing temperatures, sweep counts, local-search budget and baseline settings. The primary benchmark uses different solver-specific budgets. The fixed-work rejection experiment is not directly comparable to the wall-clock-bounded primary benchmark. The paired statistical audit addresses repeated seeds but does not eliminate model or parameter bias.</p>
+<h2>8.3 External validity</h2>
+<p>The workload and carbon datasets are geographically unmatched. The topology has four simulated nodes and only two regional carbon signals. The findings cannot be generalized to all cloud providers, edge deployments or workload types. A second independent workload source with observed task durations and a geographically coherent carbon series is needed before strong external-validity claims can be made.</p>
+<h2>8.4 Statistical validity</h2>
+<p>Many seed-level outcomes are exact ties, so the paired difference distribution is highly discrete. The paper reports tie counts and bootstrap intervals to avoid relying on a single test. Repeated seeds are repeated simulations over the same finite trace-derived sample; they are not independent real-world workload observations. Statistical significance in this simulation does not establish deployment-level practical significance.</p>
+<h2>8.5 Reproducibility and data rights</h2>
+<p>The processed Azure sample is derived from a CC-BY dataset and must retain attribution to the accompanying OSDI paper. The carbon API's source-code licence does not establish a licence for its returned data. The raw carbon files are therefore not redistributed until the API and upstream terms are confirmed. Reproduction instructions must identify the exact input files, acquisition date, preprocessing scripts and checksums. The project repository should be archived with a release identifier and a persistent DOI before submission.</p>
+
+<h1>9. Conclusion</h1>
+<p>This paper presented CA-QIS, a QUBO-based hybrid heuristic for carbon-aware workload placement in a simulated edge–cloud environment. Its implementation combines candidate filtering, normalized carbon–latency–energy costs, explicit deferral variables, quantized capacity constraints, classical simulated annealing, feasible local refinement, independent validation and a greedy fallback.</p>
+<p>The empirical evidence does not establish that CA-QIS outperforms established optimization baselines. In the primary 100-seed benchmark, it reduced modeled carbon relative to Carbon-Aware Greedy but produced higher modeled carbon than GA and MILP and incurred substantially greater decision overhead. In the deferred-work lifecycle experiment it improved completion and modeled carbon relative to greedy, while MILP remained stronger. The deferral-cost study further showed that lowering total modeled emissions can come at the cost of lower completion.</p>
+<p>The defensible contribution is therefore an implemented and evaluated QUBO scheduling pipeline, together with evidence about feasibility handling, resource quantization, deferral-cost sensitivity and optimizer overhead. Before submission, the study needs an independent workload trace with observed durations, a common-compute-budget comparison, targeted ablations, stronger power-model calibration and venue-specific formatting. These additions are necessary to move from a technically substantial simulation study to a paper that can withstand external peer review.</p>
+
+<h1>Declarations</h1>
+<p><b>Funding:</b> [To be completed. State “No external funding” only if confirmed.]</p>
+<p><b>Competing interests:</b> [To be completed by the author(s).]</p>
+<p><b>Author contributions:</b> [To be completed using the target venue's required taxonomy.]</p>
+<p><b>Ethics approval:</b> Not applicable to the reported computational simulation and public dataset analysis, subject to institutional confirmation.</p>
+<p><b>Data availability:</b> The Azure Trace for Packing 2020 is available from the Microsoft Azure Public Dataset distribution under its stated attribution terms. The derived sample and carbon-series data are subject to third-party terms; redistribution of the carbon API output is withheld pending licence clarification. Acquisition scripts, manifests and checksums should accompany the archival release.</p>
+<p><b>Code availability:</b> Source code and experiment scripts are maintained at https://github.com/ABC123MARYAM/caqis-edge-cloud-scheduler. The repository is currently private; public release and a permanent archive are required for open peer review.</p>
+
+<h1>References</h1>
+<p class="ref">[1] N. Asadov, V. C. Coroamă, M. Franzil, S. Galantino, and M. Finkbeiner, “Carbon-Aware Spatio-Temporal Workload Shifting in Edge–Cloud Environments: A Review and Novel Algorithm,” <i>Sustainability</i>, vol. 17, no. 14, art. 6433, 2025. doi: 10.3390/su17146433.</p>
+<p class="ref">[2] T. Bahreini, A. N. Tantawi, and A. Youssef, “A Carbon-aware Workload Dispatcher in Cloud Computing Systems,” in <i>Proc. IEEE International Conference on Cloud Computing (CLOUD)</i>, 2023, pp. 212–218. doi: 10.1109/CLOUD60044.2023.00032.</p>
+<p class="ref">[3] T. Bahreini, A. N. Tantawi, and O. Tardieu, “Caspian: A Carbon-aware Workload Scheduler in Multi-Cluster Kubernetes Environments,” in <i>Proc. International Conference on Modeling, Analysis and Simulation of Computer and Telecommunication Systems (MASCOTS)</i>, 2024, pp. 1–8. doi: 10.1109/MASCOTS64422.2024.10786568.</p>
+<p class="ref">[4] E. Ahvar, S. Ahvar, Z. A. Mann, N. Crespi, J. Garcia-Alfaro, and R. Glitho, “DECA: A Dynamic Energy Cost and Carbon Emission-Efficient Application Placement Method for Edge Clouds,” <i>IEEE Access</i>, vol. 9, pp. 70192–70213, 2021. doi: 10.1109/ACCESS.2021.3075973.</p>
+<p class="ref">[5] J. Kristiansson, J. Delsing, and T. O. Timoudas, “Carbon-Aware Scheduling for Cyber-Physical Systems in the Edge-Cloud Continuum,” in <i>Proc. IEEE International Conference on Industrial Cyber-Physical Systems (ICPS)</i>, 2025, pp. 1–6. doi: 10.1109/ICPS65515.2025.11087897.</p>
+<p class="ref">[6] S. Zhu, N. Hurley, and H. T. Malazi, “Does Energy-efficiency Mean Carbon-awareness? A Critical Evaluation of Sustainable Serverless Edge Scheduling,” in <i>Proc. IEEE/ACM International Conference on Utility and Cloud Computing (UCC)</i>, 2025, art. 63, pp. 1–6. doi: 10.1145/3773274.3774929.</p>
+<p class="ref">[7] U. K. Lilhore et al., “QHRMOF: A Quantum-Inspired Hybrid Multi-Objective Framework for Energy-Efficient Task Scheduling and Load Balancing in Cloud Computing,” <i>Journal of Cloud Computing</i>, vol. 14, art. 54, 2025. doi: 10.1186/s13677-025-00777-2.</p>
+<p class="ref">[8] H. Ruparel, “Carbon-aware scheduling and distributionally robust optimization for cloud systems: forecasting, battery storage, and adaptive ambiguity refinement,” <i>Journal of Cloud Computing</i>, vol. 15, art. 84, 2026. doi: 10.1186/s13677-026-00904-7.</p>
+<p class="ref">[9] H. Fu, Q. Lu, and Y. Yang, “Carbon-aware resource allocation and task offloading in EH-assisted edge-cloud systems,” <i>Scientific Reports</i>, vol. 16, art. 33286, 2026. doi: 10.1038/s41598-026-62950-0.</p>
+<p class="ref">[10] K. Danach, K. Hamze, H. Harb, and H. Kanj, “Carbon-Aware Scheduling in Cloud Computing Operations: A Multi-Objective Optimisation Approach,” <i>IET Smart Grid</i>, 2026. doi: 10.1049/stg2.70056.</p>
+<p class="ref">[11] G. Ferreira and S. Ilager, “EcoKube: Simulating Carbon-Aware Scheduling Policies in Heterogeneous Edge-Cloud Environments,” arXiv:2607.09318, 2026. doi: 10.48550/arXiv.2607.09318.</p>
+<p class="ref">[12] O. Hadary, L. Marshall, I. Menache, A. Pan, D. Dion, E. Greeff, S. Dorminey, S. Joshi, Y. Chen, M. Russinovich, and T. Moscibroda, “Protean: VM Allocation Service at Scale,” in <i>Proc. 14th USENIX Symposium on Operating Systems Design and Implementation (OSDI)</i>, 2020.</p>
+<p class="ref">[13] Microsoft Azure Public Dataset, “Azure Trace for Packing 2020: Dataset Documentation,” including attribution and CC-BY terms. https://github.com/Azure/AzurePublicDataset/blob/master/AzureTracesForPacking2020.md.</p>
+<p class="ref">[14] R. de Knijf, “Grid Intensity API,” historical hourly location-based electricity carbon-intensity data, DE and FR bidding zones, calendar year 2025; data retrieved 27 November 2026. https://grid.deknijf.com/.</p>
+<p class="ref">[15] ENTSO-E, “Transparency Platform,” generation data source. https://transparency.entsoe.eu/.</p>
+<p class="ref">[16] IPCC, <i>Climate Change 2021: The Physical Science Basis. Contribution of Working Group I to the Sixth Assessment Report of the Intergovernmental Panel on Climate Change</i>, Cambridge University Press, 2021.</p>
+<p class="ref">[17] J. Bowles, A. Dauphin, P. Huembeli, J. Martinez, and A. Acín, “Quadratic Unconstrained Binary Optimization via Quantum-Inspired Annealing,” <i>Physical Review Applied</i>, vol. 18, art. 034016, 2022. doi: 10.1103/PhysRevApplied.18.034016.</p>
+
+</body></html>

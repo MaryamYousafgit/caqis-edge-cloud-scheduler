@@ -128,3 +128,24 @@ For the shared normalized solver objective, CA-QIS had a mean paired gap of +0.0
 The 100-seed carbon comparison's mean-of-means percentage difference differs from the mean of per-seed relative differences because many paired outcomes are exact ties. The paper must define which aggregation is reported and show the paired distribution.
 
 **Required manuscript correction:** remove any statement that CA-QIS is statistically indistinguishable from GA or MILP in this 100-seed comparison. The current evidence indicates lower modeled carbon than Greedy, but statistically higher modeled carbon and a worse shared objective than GA/MILP, alongside substantial decision overhead. Interpret the p-values with the effect sizes, ties, seed pairing, and simulation limitations.
+
+## 10. Manuscript revision 1 completed on 1 December 2026
+
+A new focused, single-column journal-style manuscript was generated from the verified implementation and results:
+- `paper/CAQIS_Publication_Manuscript_v1.pdf` — 17 pages.
+- `paper/CAQIS_Publication_Manuscript_v1.docx` — editable Word source.
+- `paper/CAQIS_Publication_Manuscript_v1.html` — generation source.
+- `paper/publication_figures/` — six high-resolution figures.
+- `paper/CAQIS_Publication_Manuscript_v1_README.md` — scope, revision notes and remaining work.
+- `scripts/reproduce_publication.ps1` — PowerShell reproduction workflow.
+
+The manuscript replaces the former 38-page expanded report as the recommended *publication-oriented draft* while preserving the earlier PDF and DOCX unchanged. It now has a focused abstract, research questions, related-work comparison, explicit system boundary, mathematical model, solver procedure, workload and carbon provenance, results, limitations, declarations, and 17 references. It incorporates the paired statistical audit and the trace-specific quantization diagnostic.
+
+Local validation on 1 December 2026:
+- Word COM exported the manuscript to PDF and editable DOCX.
+- Manuscript length: 17 PDF pages, 5 tables, 6 embedded figures.
+- Test suite: 43 passed.
+- Ruff: all checks passed.
+- PowerShell reproduction script: syntax parsed successfully.
+
+The new document remains a generic journal-style manuscript rather than a venue-formatted submission. The author and declaration fields need completion. The main research gaps remain: independent workload trace with observed durations, common-compute-budget comparison, targeted ablations, stronger power calibration or sensitivity analysis, carbon-data licence clarification, and a public artifact archive with a persistent DOI. Do not describe this draft as accepted or submission-ready until those issues and the selected venue's requirements are resolved.
