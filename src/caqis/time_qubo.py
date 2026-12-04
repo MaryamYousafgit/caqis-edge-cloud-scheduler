@@ -126,13 +126,31 @@ def build_time_expanded_qubo(
     task_map = {task.task_id: task for task in tasks}
     node_map = {node.node_id: node for node in nodes}
     link_map = {link.link_id: link for link in links}
-    if len(task_map) != len(tasks) or not node_map:
-        raise ValueError("task IDs must be unique and at least one node is required")
+    if len(task_map) != len(tasks):
+        raise ValueError("task IDs must be unique")
+    if len(node_map) != len(nodes):
+        raise ValueError("node IDs must be unique")
+    if len(link_map) != len(links):
+        raise ValueError("link IDs must be unique")
+    if not node_map:
+        raise ValueError("at least one node is required")
     for task in tasks:
         if set(task.dependencies) - task_map.keys():
             raise ValueError(f"{task.task_id} has unknown dependencies")
         if set(task.network_path) - link_map.keys():
             raise ValueError(f"{task.task_id} has unknown network links")
+
+    completed: set[str] = set()
+    pending = set(task_map)
+    while pending:
+        ready = {
+            task_id for task_id in pending
+            if set(task_map[task_id].dependencies) <= completed
+        }
+        if not ready:
+            raise ValueError("workflow dependencies contain a cycle")
+        completed.update(ready)
+        pending.difference_update(ready)
 
     horizon = floor(horizon_seconds / slot_seconds + 1e-10)
     options: list[TimeOption] = []
@@ -246,6 +264,12 @@ def validate_time_schedule(
 
     expected = set(model.task_ids)
     supplied = set(selected)
+    if len(expected) != len(model.task_ids):
+        violations.append("QUBO model task IDs are not unique")
+    if expected != set(task_map):
+        violations.append("QUBO model task IDs do not match supplied tasks")
+    if model.slot_seconds <= 0 or model.horizon_slots < 0:
+        violations.append("QUBO model has an invalid time scale")
     for missing in sorted(expected - supplied):
         violations.append(f"task {missing} has no selected option")
     for extra in sorted(supplied - expected):
@@ -265,27 +289,53 @@ def validate_time_schedule(
         if any(link_id not in link_map for link_id in option.network_path):
             violations.append(f"task {task_id} uses an unknown network link")
             continue
+        if option not in model.options:
+            violations.append(f"task {task_id} option is not a candidate in this QUBO")
+            continue
         valid_options[task_id] = option
 
         task = task_map[task_id]
         node = node_map[option.node_id]
+        workload = task.workload
+        slot_seconds = model.slot_seconds
         if option.start_slot < 0 or option.transfer_start_slot < 0:
             violations.append(f"task {task_id} starts before slot zero")
+        if option.start_slot != option.transfer_start_slot:
+            violations.append(f"task {task_id} transfer does not start at its option start")
         if not (option.transfer_start_slot <= option.transfer_end_slot
                 <= option.compute_start_slot <= option.finish_slot):
             violations.append(f"task {task_id} has inconsistent transfer/compute intervals")
         if option.finish_slot > model.horizon_slots:
             violations.append(f"task {task_id} exceeds the scheduling horizon")
-        if option.finish_slot * model.slot_seconds > task.workload.deadline_s + 1e-9:
+        if option.finish_slot * slot_seconds > workload.deadline_s + 1e-9:
             violations.append(f"task {task_id} misses its deadline")
+
+        runtime = workload.runtime_s_by_node.get(node.node_id)
+        if runtime is None:
+            violations.append(f"task {task_id} has no runtime estimate for node {node.node_id}")
+        else:
+            expected_compute = ceil(runtime / slot_seconds - 1e-12)
+            if option.finish_slot - option.compute_start_slot != expected_compute:
+                violations.append(f"task {task_id} compute duration differs from workload runtime")
+        path = task.network_path
+        transfer_seconds = (
+            task.input_data_mb * 8.0 / min(link_map[item].capacity_mbps for item in path)
+            if path else 0.0
+        )
+        expected_transfer = ceil(transfer_seconds / slot_seconds - 1e-12)
+        if option.transfer_end_slot - option.transfer_start_slot != expected_transfer:
+            violations.append(f"task {task_id} transfer duration differs from input size and link capacity")
+        propagation = workload.network_latency_ms_by_node.get(node.node_id, 0.0) / 1000.0
+        expected_propagation = ceil(propagation / slot_seconds - 1e-12)
+        if option.compute_start_slot - option.transfer_end_slot != expected_propagation:
+            violations.append(f"task {task_id} propagation delay differs from workload estimate")
+        if (option.cpu_cores + 1e-9 < workload.cpu_cores
+                or option.memory_gb + 1e-9 < workload.memory_gb):
+            violations.append(f"task {task_id} option understates resource demand")
         if option.cpu_cores > node.cpu_cores + 1e-9:
             violations.append(f"task {task_id} exceeds node {node.node_id} CPU capacity alone")
         if option.memory_gb > node.memory_gb + 1e-9:
             violations.append(f"task {task_id} exceeds node {node.node_id} memory capacity alone")
-        if option.cpu_cores + 1e-9 < task.workload.cpu_cores:
-            violations.append(f"task {task_id} option understates CPU demand")
-        if option.memory_gb + 1e-9 < task.workload.memory_gb:
-            violations.append(f"task {task_id} option understates memory demand")
         if tuple(task.network_path) != tuple(option.network_path):
             violations.append(f"task {task_id} option route differs from its workflow route")
 

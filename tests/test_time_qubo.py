@@ -238,3 +238,64 @@ def test_feasible_schedule_encoder_rejects_invalid_schedule():
     selected = {"a": _option(model, "a", 0), "b": _option(model, "b", 0)}
     with pytest.raises(ValueError, match="cannot encode an infeasible schedule"):
         encode_time_schedule(model, selected, tasks, nodes, links)
+from dataclasses import replace
+
+
+def test_builder_rejects_duplicate_node_and_link_ids():
+    node = EdgeNode("edge", "r", 2, 4, 5, 20)
+    task = WorkflowTask("a", "wf", Workload("a", 1, 1, 20, {"edge": 2}))
+    with pytest.raises(ValueError, match="node IDs must be unique"):
+        build_time_expanded_qubo(
+            [task], [node, node], CarbonSignal({"r": 300}), []
+        )
+    link = NetworkLink("shared", 8)
+    linked_task = WorkflowTask(
+        "b", "wf", Workload("b", 1, 1, 20, {"edge": 2}),
+        network_path=("shared",), input_data_mb=1,
+    )
+    with pytest.raises(ValueError, match="link IDs must be unique"):
+        build_time_expanded_qubo(
+            [linked_task], [node], CarbonSignal({"r": 300}), [link, link]
+        )
+
+
+def test_builder_rejects_dependency_cycles():
+    tasks = [
+        WorkflowTask("a", "wf", Workload("a", 1, 1, 20, {"edge": 2}), ("b",)),
+        WorkflowTask("b", "wf", Workload("b", 1, 1, 20, {"edge": 2}), ("a",)),
+    ]
+    with pytest.raises(ValueError, match="contain a cycle"):
+        build_time_expanded_qubo(
+            tasks, [EdgeNode("edge", "r", 2, 4, 5, 20)],
+            CarbonSignal({"r": 300}), [],
+        )
+
+
+def test_validator_rejects_forged_option_not_in_qubo():
+    model, tasks, nodes, links = _validation_case()
+    valid = _option(model, "a", 0)
+    forged = replace(valid, carbon_gco2=valid.carbon_gco2 + 1.0)
+    selected = {"a": forged, "b": _option(model, "b", 2)}
+    violations = validate_time_schedule(model, selected, tasks, nodes, links)
+    assert any("not a candidate in this QUBO" in item for item in violations)
+
+
+def test_validator_rejects_option_with_incorrect_compute_duration():
+    model, tasks, nodes, links = _validation_case()
+    valid = _option(model, "a", 0)
+    forged = replace(valid, finish_slot=valid.finish_slot + 1)
+    selected = {"a": forged, "b": _option(model, "b", 2)}
+    violations = validate_time_schedule(model, selected, tasks, nodes, links)
+    assert any("not a candidate in this QUBO" in item for item in violations)
+
+
+def test_validator_rejects_model_built_for_different_task_set():
+    model, tasks, nodes, links = _validation_case()
+    other_task = WorkflowTask(
+        "different", "wf", Workload("different", 1, 1, 20, {"edge": 2})
+    )
+    violations = validate_time_schedule(
+        model, {"a": _option(model, "a", 0), "b": _option(model, "b", 2)},
+        [tasks[0], other_task], nodes, links,
+    )
+    assert any("do not match supplied tasks" in item for item in violations)

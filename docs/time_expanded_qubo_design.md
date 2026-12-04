@@ -39,3 +39,10 @@ The first random-initialization experiment produced **0 feasible schedules in 5 
 With the verified feasible warm start, **5 of 5 runs remained feasible** under the same 0.25-second requested budget. The initial and final QUBO energy were both 0.0028 gCO2 in this small case; therefore, this test demonstrates feasibility preservation, not an objective improvement or a general solver advantage. Measured solver times were around 0.29–0.37 seconds, so the requested budget is not a hard real-time guarantee.
 
 The CSV output is `results/time_qubo_validation.csv`. All values are synthetic estimates. The heuristic is currently used to construct a feasible initial state; comparisons must not present this as an independent QUBO-only solution. Further work should test larger and more varied instances, compare multiple initialization strategies, report feasibility rate and objective value separately, and assess scalability.
+
+
+## Validator hardening (4 December 2026)
+
+The implementation audit added input checks for duplicate node and link IDs and rejects cyclic workflow dependency graphs before generating options. The independent schedule validator now verifies that every selected option is an unchanged candidate from the supplied QUBO, that the model task set matches the supplied task set, and that transfer, propagation, compute, deadline, and resource details are consistent with the workload and link metadata. This prevents a modified or fabricated option from being accepted as a valid schedule.
+
+Five additional regression tests cover duplicate identifiers, dependency cycles, altered options, and mismatched task sets. The focused QUBO test module now passes 20 tests; the full repository suite passes 79 tests. These checks improve implementation integrity but do not yet establish solver quality or research novelty.
