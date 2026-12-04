@@ -1,4 +1,4 @@
-# CA-QIS Edge-Cloud Scheduler
+﻿# CA-QIS Edge-Cloud Scheduler
 
 **Carbon-aware scheduling for edge and cloud workloads, using classical and quantum-inspired methods.**
 
@@ -10,7 +10,7 @@ CA-QIS is a research prototype and simulator. Its quantum-inspired optimizer is 
 
 - Does using carbon-intensity information reduce estimated carbon compared with carbon-agnostic scheduling?
 - Does the CA-QIS optimizer improve on simpler approaches, and is any improvement worth its extra scheduling time?
-- How do workload size, node differences, carbon changes, and deadlines affect the trade-offs—and when might a simpler method be a better choice?
+- How do workload size, node differences, carbon changes, and deadlines affect the trade-offsâ€”and when might a simpler method be a better choice?
 
 ## What is implemented
 
@@ -21,8 +21,9 @@ CA-QIS is a research prototype and simulator. Its quantum-inspired optimizer is 
 - Standalone conservative-quantization certificates and selective-refinement diagnostics; these are not yet integrated into the default scheduler loop.
 - Trace-based experiments, analysis scripts, statistical comparisons, and figures.
 - An initial cross-workflow scheduler prototype with task dependencies, shared-link reservations, and network-capacity sensitivity experiments; see [cross-workflow pilot](docs/crossworkflowstudy.md).
+- A time-expanded QUBO prototype with independent schedule validation and multi-scenario feasibility-preserving carbon refinement; see [time-expanded QUBO design and validation](docs/time_expanded_qubo_design.md).
 
-The current evaluation is simulation-based. Workload CPU and memory requests are derived from a public Azure trace sample, but execution time, network delay, power, and deadline behavior are modeled. Carbon and energy numbers are estimates—not measurements from physical machines.
+The current evaluation is simulation-based. Workload CPU and memory requests are derived from a public Azure trace sample, but execution time, network delay, power, and deadline behavior are modeled. Carbon and energy numbers are estimatesâ€”not measurements from physical machines.
 
 ## Research documents
 
@@ -66,19 +67,19 @@ Trace-driven experiments require the processed workload and carbon files to be p
 
 The edge-capacity study tests 30 paired seeds across four edge CPU and memory settings (720 policy runs). Its results and figures are in [edgecapacitystudy.md](docs/edgecapacitystudy.md). The workload-size study compares 12, 24, 36, and 48 jobs across 30 seeds and six policies; see [workloadscalestudy.md](docs/workloadscalestudy.md). The resource-pressure study scales CPU and memory requests across four demand levels (720 policy runs). It also records when optimizers switch to a classical fallback; see [resourcepressurestudy.md](docs/resourcepressurestudy.md).
 
-The findings remain mixed. The original resource-pressure experiment showed that the optimizers fell back under overload. A follow-up added a shared, priority-aware rejection decision to QUBO, Genetic Algorithm, and MILP, then repeated the 720-run stress test. The revised CA-QIS avoided fallback and improved completion over its earlier fallback behavior, but did not demonstrate a statistically reliable carbon reduction. A further 1,080-run sensitivity study varied the rejection penalty from 0.5× to 2×. Lower penalties reduced modeled carbon but also reduced completion; higher penalties generally favored completion at higher modeled carbon. These results show that admission-policy weights materially shape the trade-off, and do not establish one universally best setting. The separate 30-seed lifecycle study then tested four epochs with 24 arrivals per epoch and reduced capacity. CA-QIS completed 86.84% of workloads versus 81.70% for carbon-aware greedy and 82.99% for GA, but 87.92% for MILP. Its modeled carbon was 10.36% lower than greedy (significant), but not significantly different from GA or MILP; decision time averaged about 10.9 seconds per lifecycle. See [rejectionstudy.md](docs/rejectionstudy.md), [rejectionsensitivity.md](docs/rejectionsensitivity.md), and [lifecyclestudy.md](docs/lifecyclestudy.md).
+The findings remain mixed. The original resource-pressure experiment showed that the optimizers fell back under overload. A follow-up added a shared, priority-aware rejection decision to QUBO, Genetic Algorithm, and MILP, then repeated the 720-run stress test. The revised CA-QIS avoided fallback and improved completion over its earlier fallback behavior, but did not demonstrate a statistically reliable carbon reduction. A further 1,080-run sensitivity study varied the rejection penalty from 0.5Ã— to 2Ã—. Lower penalties reduced modeled carbon but also reduced completion; higher penalties generally favored completion at higher modeled carbon. These results show that admission-policy weights materially shape the trade-off, and do not establish one universally best setting. The separate 30-seed lifecycle study then tested four epochs with 24 arrivals per epoch and reduced capacity. CA-QIS completed 86.84% of workloads versus 81.70% for carbon-aware greedy and 82.99% for GA, but 87.92% for MILP. Its modeled carbon was 10.36% lower than greedy (significant), but not significantly different from GA or MILP; decision time averaged about 10.9 seconds per lifecycle. See [rejectionstudy.md](docs/rejectionstudy.md), [rejectionsensitivity.md](docs/rejectionsensitivity.md), and [lifecyclestudy.md](docs/lifecyclestudy.md).
 
 The optional assignment-repair operator was evaluated in a separate 100-seed paired ablation using identical scenarios and optimizer budgets. It did not produce a statistically reliable change in completion, modeled carbon, combined objective, or decision time, so it remains disabled by default. See [repair_ablation.md](docs/repair_ablation.md). The separate quantization helper is currently diagnostic only and does not rerun or alter the QUBO optimizer.
 
 ## Repository structure
 
-- `src/caqis/` — scheduling code and models
-- `tests/` — automated tests
-- `experiments/` — experiment runners and analysis scripts
-- `data/` — input data (local, not all committed)
-- `results/` — generated experiment results (local)
-- `figures/` — figures used in the project
-- `docs/` — project notes and experiment reports
+- `src/caqis/` â€” scheduling code and models
+- `tests/` â€” automated tests
+- `experiments/` â€” experiment runners and analysis scripts
+- `data/` â€” input data (local, not all committed)
+- `results/` â€” generated experiment results (local)
+- `figures/` â€” figures used in the project
+- `docs/` â€” project notes and experiment reports
 
 ## Research integrity
 
@@ -111,3 +112,6 @@ The time-expanded model-construction benchmark now uses indexed conflict generat
 
 
 The time-expanded QUBO prototype now includes a separate feasibility-preserving classical refinement baseline. It accepts only carbon-reducing single-task changes that pass the independent workflow, link, deadline, and node-capacity validator. Reproduce its five-case synthetic carbon-intensity sweep with python experiments\run_feasible_refinement_study.py; the results show a carbon-versus-makespan trade-off and are not evidence of general superiority. See the time-expanded QUBO design note at docs/time_expanded_qubo_design.md.
+
+
+The multi-scenario refinement study evaluates 12 synthetic instances with eight dependent tasks across three workflows, varying shared-link capacity and edge-region carbon intensity. All 12 refined schedules remained feasible with no deadline misses, and all 12 reduced modeled carbon relative to the same slot-feasible greedy seed. Mean carbon reduction ranged from 7.88% to 28.87% across the three combined link/carbon profiles, with a mean makespan increase of 0.75–1.25 seconds. This is preliminary synthetic evidence for a carbon/completion-time trade-off, not proof of general scheduler superiority. Reproduce with python experiments\run_multi_scenario_refinement.py --seeds 4 and python experiments\analyze_multi_scenario_refinement.py.

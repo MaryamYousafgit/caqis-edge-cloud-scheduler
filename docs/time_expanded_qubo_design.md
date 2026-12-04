@@ -36,7 +36,7 @@ A reproducible runner is available at `experiments/run_time_qubo_validation.py`.
 
 The first random-initialization experiment produced **0 feasible schedules in 5 runs** on a 300-variable instance. This exposed a practical limitation of single-bit-flip simulated annealing: a random state begins far from the exactly-one and resource constraints, and the short search budget did not reliably reach the feasible region.
 
-With the verified feasible warm start, **5 of 5 runs remained feasible** under the same 0.25-second requested budget. The initial and final QUBO energy were both 0.0028 gCO2 in this small case; therefore, this test demonstrates feasibility preservation, not an objective improvement or a general solver advantage. Measured solver times were around 0.29–0.37 seconds, so the requested budget is not a hard real-time guarantee.
+With the verified feasible warm start, **5 of 5 runs remained feasible** under the same 0.25-second requested budget. The initial and final QUBO energy were both 0.0028 gCO2 in this small case; therefore, this test demonstrates feasibility preservation, not an objective improvement or a general solver advantage. Measured solver times were around 0.29â€“0.37 seconds, so the requested budget is not a hard real-time guarantee.
 
 The CSV output is `results/time_qubo_validation.csv`. All values are synthetic estimates. The heuristic is currently used to construct a feasible initial state; comparisons must not present this as an independent QUBO-only solution. Further work should test larger and more varied instances, compare multiple initialization strategies, report feasibility rate and objective value separately, and assess scalability.
 
@@ -58,12 +58,12 @@ A matched rerun used the same synthetic scenario generator, task counts, 40-slot
 
 | Tasks | Pairwise conflicts | Build before indexing | Build after indexing | Approx. speedup |
 |---:|---:|---:|---:|---:|
-| 4 | 894 | 67.3 ms | 18.6 ms | 3.6× |
-| 8 | 16,552 | 269.2 ms | 74.4 ms | 3.6× |
-| 12 | 34,594 | 729.6 ms | 159.5 ms | 4.6× |
-| 16 | 55,020 | 1,475.7 ms | 140.3 ms | 10.5× |
-| 24 | 103,024 | 3,372.9 ms | 295.9 ms | 11.4× |
-| 32 | 160,564 | 6,697.0 ms | 386.2 ms | 17.3× |
+| 4 | 894 | 67.3 ms | 18.6 ms | 3.6Ã— |
+| 8 | 16,552 | 269.2 ms | 74.4 ms | 3.6Ã— |
+| 12 | 34,594 | 729.6 ms | 159.5 ms | 4.6Ã— |
+| 16 | 55,020 | 1,475.7 ms | 140.3 ms | 10.5Ã— |
+| 24 | 103,024 | 3,372.9 ms | 295.9 ms | 11.4Ã— |
+| 32 | 160,564 | 6,697.0 ms | 386.2 ms | 17.3Ã— |
 
 At 32 tasks, median model construction fell from about 6.7 seconds to 0.39 seconds while preserving the same generated conflict set. These are local microbenchmark measurements with only two repetitions per size, so the speedups should be treated as preliminary and machine-specific. They measure QUBO construction only, not annealing or schedule quality.
 
@@ -76,13 +76,13 @@ A deterministic classical coordinate-descent baseline has been added as `refine_
 
 The reproducible runner is `experiments/run_feasible_refinement_study.py`. It compares the cross-workflow heuristic against the refinement procedure in five deliberately constructed four-workflow cases. The shared-link transfer pattern and task runtimes are fixed while the edge-region carbon intensity varies from 55 to 75 gCO2/kWh. The heuristic initially places all four tasks on the cloud node. The refinement moves one task to the lower-carbon edge node while keeping all four tasks assigned.
 
-| Edge carbon intensity (gCO2/kWh) | Heuristic carbon (gCO2) | Refined carbon (gCO2) | Carbon reduction | Makespan before → after |
+| Edge carbon intensity (gCO2/kWh) | Heuristic carbon (gCO2) | Refined carbon (gCO2) | Carbon reduction | Makespan before â†’ after |
 |---:|---:|---:|---:|---:|
-| 55 | 0.008333 | 0.007694 | 7.68% | 6 → 10 s |
-| 60 | 0.008333 | 0.007825 | 6.10% | 6 → 10 s |
-| 65 | 0.008333 | 0.007956 | 4.53% | 6 → 10 s |
-| 70 | 0.008333 | 0.008088 | 2.95% | 6 → 10 s |
-| 75 | 0.008333 | 0.008219 | 1.38% | 6 → 10 s |
+| 55 | 0.008333 | 0.007694 | 7.68% | 6 â†’ 10 s |
+| 60 | 0.008333 | 0.007825 | 6.10% | 6 â†’ 10 s |
+| 65 | 0.008333 | 0.007956 | 4.53% | 6 â†’ 10 s |
+| 70 | 0.008333 | 0.008088 | 2.95% | 6 â†’ 10 s |
+| 75 | 0.008333 | 0.008219 | 1.38% | 6 â†’ 10 s |
 
 Both schedules are independently validated in all five cases, all four tasks remain assigned, and there are no deadline misses. However, makespan rises from 6 seconds to 10 seconds: the carbon improvement uses the available deadline slack. This is an explicit carbon-versus-completion-time trade-off, not an unqualified improvement.
 
@@ -95,3 +95,26 @@ python experiments\\run_feasible_refinement_study.py
 ```
 
 The focused time-QUBO tests now include checks for carbon improvement, infeasible-seed rejection, and pass-limit validation. The refinement remains a baseline for broader scenario testing; it is not yet integrated into the default CA-QIS scheduler.
+
+## Multi-scenario refinement evaluation (5 December 2026)
+
+The first refinement sweep used five carbon-intensity values in one fixed four-task scenario. A broader follow-up now evaluates three shared-link/carbon profiles and four deterministic workload seeds per profile: 12 instances in total. Each instance contains eight tasks across three workflows: two three-stage chains and a third workflow that joins the first stage of both chains. CPU and memory requests, runtimes, deadlines, and transfer sizes vary by seed. The shared-link capacities are 16, 32, and 64 Mbps; corresponding edge-region carbon intensities are 90, 160, and 240 gCO2/kWh, while the cloud-region intensity is fixed at 420 gCO2/kWh.
+
+The continuous-time cross-workflow heuristic cannot always be mapped directly into this time-expanded model because the QUBO rounds transfer, propagation, and compute durations conservatively to discrete slots. To avoid comparing an invalid seed, this experiment uses a separate slot-aware greedy seed builder. It selects one option per task in topological order and checks dependency completion, exclusive shared-link intervals, and node CPU/memory capacity. The same independently feasible seed is then evaluated before and after refine_feasible_schedule. This is a comparison against a slot-feasible greedy baseline, not a direct comparison against the continuous-time workflow heuristic.
+
+All 12 baseline and refined schedules assigned all eight tasks and passed the independent validator. There were zero deadline misses in either set. Refinement accepted at least one task move and reduced modeled carbon in all 12 cases. The mean changes by profile were:
+
+| Shared-link capacity | Edge carbon intensity | Mean carbon reduction | Mean makespan change |
+|---:|---:|---:|---:|
+| 16 Mbps | 90 gCO2/kWh | 28.87% | +1.25 s |
+| 32 Mbps | 160 gCO2/kWh | 16.78% | +1.25 s |
+| 64 Mbps | 240 gCO2/kWh | 7.88% | +0.75 s |
+
+The results show a repeatable carbon-reducing move for these constructed instances, while makespan increases modestly on average. They do not establish global optimality, superiority over other schedulers, or generalization to real clusters. The three profiles vary both link capacity and edge carbon intensity together, so their separate effects cannot be isolated. There are only four seeds per profile, the workflow topology is fixed, carbon intensity is static, and link contention is modeled as exclusive transfer reservations rather than bandwidth sharing. Refinement runtime was approximately 1.7â€“3.7 seconds per instance on the local development machine and should be treated as machine-specific.
+
+Reproduce the run and figures with these commands:
+
+python experiments\run_multi_scenario_refinement.py --seeds 4
+python experiments\analyze_multi_scenario_refinement.py
+
+Raw data: results/multi_scenario_refinement.csv. Figures: figures/multi_scenario_refinement_carbon.png and figures/multi_scenario_refinement_makespan.png. These results are synthetic simulation estimates, not physical measurements or evidence of quantum advantage.

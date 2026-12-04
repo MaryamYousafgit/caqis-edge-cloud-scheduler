@@ -94,3 +94,7 @@ desktop.ini
 !results/time_qubo_scaling_before_indexing.csv
 !results/time_qubo_scaling_after_indexing.csv
 !results/feasible_refinement_study.csv
+
+!results/multi_scenario_refinement.csv
+!figures/multi_scenario_refinement_carbon.png
+!figures/multi_scenario_refinement_makespan.png
