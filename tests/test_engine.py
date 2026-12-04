@@ -95,3 +95,15 @@ def test_hybrid_scheduler_rejects_zero_restarts_with_fallback():
     plan = hybrid_schedule(workloads, nodes, carbon, annealing_restarts=0)
     assert plan.policy_name == "caqis_classical_fallback"
     assert "annealing_restarts" in plan.fallback_reason
+
+def test_hybrid_scheduler_optional_assignment_repair_returns_valid_plan():
+    workloads, nodes, carbon = setup_problem()
+    plan = hybrid_schedule(
+        workloads,
+        nodes,
+        carbon,
+        seed=11,
+        time_budget_s=0.2,
+        enable_assignment_repair=True,
+    )
+    assert validate_plan(plan, workloads, nodes, carbon) == []

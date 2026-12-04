@@ -14,6 +14,7 @@ from .models import CarbonSignal, EdgeNode, SchedulePlan, Workload
 from .policies import carbon_aware_greedy
 from .qubo import QuboModel, build_qubo
 from .rejection import rejection_cost_for_plan
+from .repair import repair_incomplete_plan
 
 
 def _encode_feasible_warm_start(
@@ -81,6 +82,7 @@ def hybrid_schedule(
     annealing_restarts: int = 1,
     annealing_initial_temperature: float = 0.08,
     annealing_final_temperature: float = 0.001,
+    enable_assignment_repair: bool = False,
 ) -> SchedulePlan:
     """Run warm-started QUBO annealing, validate independently, and fall back."""
     if rejection_penalty_scale <= 0:
@@ -153,6 +155,14 @@ def hybrid_schedule(
             )
             solver_ms += refinement_ms
         candidate_plan = model.decode(bits, policy_name="caqis_feasible_qubo_annealing")
+        if enable_assignment_repair:
+            candidate_plan = repair_incomplete_plan(
+                candidate_plan,
+                candidates,
+                workload_list,
+                node_list,
+                rejection_penalty_scale=rejection_penalty_scale,
+            )
         candidate_plan.solver_objective = sum(
             placement.normalized_cost for placement in candidate_plan.placements
         ) + rejection_cost_for_plan(candidate_plan, workload_list, rejection_penalty_scale)
