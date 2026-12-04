@@ -20,6 +20,7 @@ CA-QIS is a research prototype and simulator. Its quantum-inspired optimizer is 
 - An optional deterministic assignment-repair operator (disabled by default); its 100-seed paired ablation did not show a statistically reliable performance improvement.
 - Standalone conservative-quantization certificates and selective-refinement diagnostics; these are not yet integrated into the default scheduler loop.
 - Trace-based experiments, analysis scripts, statistical comparisons, and figures.
+- An initial cross-workflow scheduler prototype with task dependencies, shared-link reservations, and network-capacity sensitivity experiments; see [cross-workflow pilot](docs/crossworkflowstudy.md).
 
 The current evaluation is simulation-based. Workload CPU and memory requests are derived from a public Azure trace sample, but execution time, network delay, power, and deadline behavior are modeled. Carbon and energy numbers are estimates—not measurements from physical machines.
 
@@ -40,6 +41,7 @@ The docs folder uses shorter, easier-to-read filenames:
 - [Local-search results](docs/localsearch.md)
 - [Optimizer tests](docs/optimizertests.md)
 - [Report outline](docs/reportoutline.md)
+- [Cross-workflow bottleneck pilot](docs/crossworkflowstudy.md)
 
 ## Running the project
 
@@ -91,4 +93,4 @@ The optional assignment-repair operator was evaluated in a separate 100-seed pai
 
 The shared rejection objective is implemented in the QUBO, Genetic Algorithm, and MILP formulations. The 30-seed rejection study and 1,080-run penalty-sensitivity experiment are complete. The multi-epoch deferred-work lifecycle study is now implemented separately, modeling queue aging, retries, expiration, and carbon variation; see [lifecyclestudy.md](docs/lifecyclestudy.md).
 
-As of 4 December 2026, 53 automated tests pass and Ruff reports no issues. The publication-oriented manuscript is maintained as versioned Word/PDF files in the paper folder; it remains a research draft, not a camera-ready or accepted paper.
+As of 4 December 2026, 59 automated tests pass. Ruff passes for the source package, test suite, and new cross-workflow experiment scripts. A repository-wide Ruff check still reports legacy style findings in older paper utility scripts; these are separate from the scheduling implementation. The initial cross-workflow pilot covers 10 seeds, 24 tasks, four dependent workflows, and 25/50/100 Mbps shared-link conditions. Its results are documented as simulation evidence, not as a proven carbon reduction or a completed QUBO integration. The publication-oriented manuscript is maintained as versioned Word/PDF files in the paper folder; it remains a research draft, not a camera-ready or accepted paper.

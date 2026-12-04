@@ -44,6 +44,10 @@ results/*
 !results/lifecycle_policy_summary.csv
 !results/lifecycle_tests.csv
 !results/lifecycle_workloads.csv
+!results/cross_workflow_bottleneck_25mbps_10seed.csv
+!results/cross_workflow_bottleneck_50mbps_10seed.csv
+!results/cross_workflow_bottleneck_100mbps_10seed.csv
+!results/cross_workflow_bottleneck_summary.csv
 figures/*
 !figures/.gitkeep
 !figures/deadline_sensitivity_carbon.png
@@ -71,6 +75,9 @@ figures/*
 !figures/lifecyclewait.png
 !figures/lifecycletime.png
 !figures/lifecyclestarvation.png
+!figures/cross_workflow_completion_by_link_capacity.png
+!figures/cross_workflow_makespan_by_link_capacity.png
+!figures/cross_workflow_carbon_per_task_by_link_capacity.png
 
 # Editors and operating systems
 .vscode/

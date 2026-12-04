@@ -47,6 +47,10 @@ CPU and memory demands are rounded upward to 0.25-unit quanta; capacities are ro
 
 The current prototype filters candidate placements using predicted runtime plus network latency against a per-workload relative deadline. This is a batch placement approximation, not a real-time scheduling guarantee.
 
+## Cross-workflow extension (initial prototype)
+
+The additional workflow.py module represents task dependencies, input data volume, shared network links, transfer reservations, and time-varying CPU/memory reservations. It currently uses a deterministic carbon/deadline heuristic and is evaluated separately from the existing QUBO engine. It does not yet encode workflow dependencies or link contention directly into the QUBO. See [crossworkflowstudy.md](crossworkflowstudy.md) for the pilot design, results, and limitations.
+
 ## Planned integration boundary
 
 A later adapter may read Kubernetes Pod/Node state and submit validated placements through a Kubernetes-compatible scheduler interface. It must remain disabled by default in simulation runs and must never execute a placement before independent validation.
