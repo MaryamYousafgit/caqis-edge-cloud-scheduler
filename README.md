@@ -17,6 +17,8 @@ CA-QIS is a research prototype and simulator. Its quantum-inspired optimizer is 
 - Workload and node models, plus checks for resource and deadline feasibility.
 - Round Robin, Minimum Completion Time, Carbon-Aware Greedy, Genetic Algorithm, CA-QIS hybrid, and MILP reference policies.
 - QUBO formulation, simulated annealing, feasible local-search refinement, explicit priority-aware workload rejection, and validated classical fallback.
+- An optional deterministic assignment-repair operator (disabled by default); its 100-seed paired ablation did not show a statistically reliable performance improvement.
+- Standalone conservative-quantization certificates and selective-refinement diagnostics; these are not yet integrated into the default scheduler loop.
 - Trace-based experiments, analysis scripts, statistical comparisons, and figures.
 
 The current evaluation is simulation-based. Workload CPU and memory requests are derived from a public Azure trace sample, but execution time, network delay, power, and deadline behavior are modeled. Carbon and energy numbers are estimates—not measurements from physical machines.
@@ -64,6 +66,8 @@ The edge-capacity study tests 30 paired seeds across four edge CPU and memory se
 
 The findings remain mixed. The original resource-pressure experiment showed that the optimizers fell back under overload. A follow-up added a shared, priority-aware rejection decision to QUBO, Genetic Algorithm, and MILP, then repeated the 720-run stress test. The revised CA-QIS avoided fallback and improved completion over its earlier fallback behavior, but did not demonstrate a statistically reliable carbon reduction. A further 1,080-run sensitivity study varied the rejection penalty from 0.5× to 2×. Lower penalties reduced modeled carbon but also reduced completion; higher penalties generally favored completion at higher modeled carbon. These results show that admission-policy weights materially shape the trade-off, and do not establish one universally best setting. The separate 30-seed lifecycle study then tested four epochs with 24 arrivals per epoch and reduced capacity. CA-QIS completed 86.84% of workloads versus 81.70% for carbon-aware greedy and 82.99% for GA, but 87.92% for MILP. Its modeled carbon was 10.36% lower than greedy (significant), but not significantly different from GA or MILP; decision time averaged about 10.9 seconds per lifecycle. See [rejectionstudy.md](docs/rejectionstudy.md), [rejectionsensitivity.md](docs/rejectionsensitivity.md), and [lifecyclestudy.md](docs/lifecyclestudy.md).
 
+The optional assignment-repair operator was evaluated in a separate 100-seed paired ablation using identical scenarios and optimizer budgets. It did not produce a statistically reliable change in completion, modeled carbon, combined objective, or decision time, so it remains disabled by default. See [repair_ablation.md](docs/repair_ablation.md). The separate quantization helper is currently diagnostic only and does not rerun or alter the QUBO optimizer.
+
 ## Repository structure
 
 - `src/caqis/` — scheduling code and models
@@ -86,3 +90,5 @@ The findings remain mixed. The original resource-pressure experiment showed that
 ## Status
 
 The shared rejection objective is implemented in the QUBO, Genetic Algorithm, and MILP formulations. The 30-seed rejection study and 1,080-run penalty-sensitivity experiment are complete. The multi-epoch deferred-work lifecycle study is now implemented separately, modeling queue aging, retries, expiration, and carbon variation; see [lifecyclestudy.md](docs/lifecyclestudy.md).
+
+As of 4 December 2026, 53 automated tests pass and Ruff reports no issues. The publication-oriented manuscript is maintained as versioned Word/PDF files in the paper folder; it remains a research draft, not a camera-ready or accepted paper.

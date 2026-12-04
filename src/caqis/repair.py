@@ -78,6 +78,7 @@ def repair_incomplete_plan(
 
     for target in eligible_unassigned:
         target_id = target.workload_id
+        target_reason = unassigned[target_id]
         old_rejection_cost = penalties[target_id]
         options = sorted(
             normalized.get(target_id, []),
@@ -136,6 +137,9 @@ def repair_incomplete_plan(
                                     best_exchange = (target, target_option, incumbent_workload,
                                                      incumbent, alternative)
                             remove(target_option, target)
+                            # A trial insertion must not silently consume the
+                            # target's explicit deferral record.
+                            unassigned[target_id] = target_reason
                 add(incumbent, incumbent_workload)
 
         if best_exchange is not None:

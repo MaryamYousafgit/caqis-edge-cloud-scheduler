@@ -62,3 +62,28 @@ def test_repair_rejects_non_positive_penalty_scale():
 
     with pytest.raises(ValueError, match="scale must be positive"):
         repair_incomplete_plan(SchedulePlan("test"), {}, [], [], rejection_penalty_scale=0)
+
+
+def test_repair_preserves_deferral_when_no_valid_relocation_exists():
+    workloads = [
+        Workload("incumbent", 1.0, 1.0, 5.0, {"n1": 1.0}),
+        Workload("waiting", 1.0, 1.0, 5.0, {"n1": 1.0}),
+    ]
+    nodes = [EdgeNode("n1", "r1", 1.0, 1.0, 5.0, 20.0)]
+    incumbent = PlacementCandidate("incumbent", "n1", 1.0, 1.0, 1.0)
+    waiting_option = PlacementCandidate("waiting", "n1", 1.0, 1.0, 1.0)
+    plan = SchedulePlan(
+        policy_name="test",
+        placements=[incumbent],
+        unassigned={"waiting": "no feasible placement"},
+    )
+
+    repaired = repair_incomplete_plan(
+        plan,
+        {"incumbent": [incumbent], "waiting": [waiting_option]},
+        workloads,
+        nodes,
+    )
+
+    assert {item.workload_id for item in repaired.placements} == {"incumbent"}
+    assert repaired.unassigned == {"waiting": "no feasible placement"}
