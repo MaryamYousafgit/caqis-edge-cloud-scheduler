@@ -118,7 +118,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("results/time_qubo_scaling.csv"),
+        default=Path("results/time_qubo_scaling_after_indexing.csv"),
     )
     args = parser.parse_args()
     main(args.sizes, args.horizon, args.repeats, args.output)

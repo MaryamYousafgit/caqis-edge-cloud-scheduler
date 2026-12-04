@@ -299,3 +299,48 @@ def test_validator_rejects_model_built_for_different_task_set():
         [tasks[0], other_task], nodes, links,
     )
     assert any("do not match supplied tasks" in item for item in violations)
+def test_indexed_conflict_generation_matches_pairwise_reference():
+    model, tasks, _, _ = _validation_case(with_link=True, dependent=True)
+    task_map = {task.task_id: task for task in tasks}
+    expected = set()
+    for left_index, left in enumerate(model.options):
+        left_task = task_map[left.task_id]
+        for right_index in range(left_index + 1, len(model.options)):
+            right = model.options[right_index]
+            if left.task_id == right.task_id:
+                continue
+            right_task = task_map[right.task_id]
+            precedence_conflict = (
+                left.task_id in right_task.dependencies
+                and right.transfer_start_slot < left.finish_slot
+            ) or (
+                right.task_id in left_task.dependencies
+                and left.transfer_start_slot < right.finish_slot
+            )
+            shared_link_conflict = (
+                bool(set(left.network_path) & set(right.network_path))
+                and left.transfer_start_slot < right.transfer_end_slot
+                and right.transfer_start_slot < left.transfer_end_slot
+            )
+            if precedence_conflict or shared_link_conflict:
+                expected.add((left_index, right_index))
+    assert set(model.conflicts) == expected
+def test_shared_link_conflicts_do_not_penalize_alternative_options_of_same_task():
+    nodes = [
+        EdgeNode("edge", "r1", 2, 4, 5, 20),
+        EdgeNode("cloud", "r2", 4, 8, 10, 40),
+    ]
+    task = WorkflowTask(
+        "single", "wf",
+        Workload(
+            "single", 1, 1, 10, {"edge": 2, "cloud": 1},
+            {"edge": 10, "cloud": 20},
+        ),
+        network_path=("shared",), input_data_mb=1,
+    )
+    model = build_time_expanded_qubo(
+        [task], nodes, CarbonSignal({"r1": 100, "r2": 300}),
+        [NetworkLink("shared", 8)], slot_seconds=1, horizon_seconds=10,
+    )
+    assert len(model.options) > 1
+    assert model.conflicts == []

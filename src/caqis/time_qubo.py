@@ -196,23 +196,43 @@ def build_time_expanded_qubo(
         constraints.append(([(i, 1.0) for i in indices], 1.0))
 
     conflicts: set[tuple[int, int]] = set()
-    for i, first in enumerate(options):
-        first_task = task_map[first.task_id]
-        for j in range(i + 1, len(options)):
-            second = options[j]
-            if first.task_id == second.task_id:
-                continue
-            second_task = task_map[second.task_id]
-            if (first.task_id in second_task.dependencies
-                    and second.transfer_start_slot < first.finish_slot):
-                conflicts.add((i, j))
-            if (second.task_id in first_task.dependencies
-                    and first.transfer_start_slot < second.finish_slot):
-                conflicts.add((i, j))
-            if (set(first.network_path) & set(second.network_path)
-                    and _overlap(first.transfer_start_slot, first.transfer_end_slot,
-                                 second.transfer_start_slot, second.transfer_end_slot)):
-                conflicts.add((i, j))
+
+    # Precedence conflicts only exist between options of directly dependent tasks.
+    for child in tasks:
+        child_indices = by_task[child.task_id]
+        for parent_id in child.dependencies:
+            for parent_index in by_task[parent_id]:
+                parent_option = options[parent_index]
+                for child_index in child_indices:
+                    child_option = options[child_index]
+                    if child_option.transfer_start_slot < parent_option.finish_slot:
+                        conflicts.add((min(parent_index, child_index),
+                                       max(parent_index, child_index)))
+
+    # Shared-link conflicts are generated per link using sorted transfer intervals.
+    intervals_by_link: dict[str, list[tuple[int, int, int]]] = {
+        link_id: [] for link_id in link_map
+    }
+    for option_index, option in enumerate(options):
+        if option.transfer_end_slot <= option.transfer_start_slot:
+            continue
+        for link_id in option.network_path:
+            intervals_by_link[link_id].append((
+                option.transfer_start_slot, option.transfer_end_slot, option_index
+            ))
+
+    for intervals in intervals_by_link.values():
+        intervals.sort()
+        for position, (start, end, option_index) in enumerate(intervals):
+            for next_position in range(position + 1, len(intervals)):
+                other_start, other_end, other_index = intervals[next_position]
+                if other_start >= end:
+                    break
+                if options[option_index].task_id == options[other_index].task_id:
+                    continue
+                if _overlap(start, end, other_start, other_end):
+                    conflicts.add((min(option_index, other_index),
+                                   max(option_index, other_index)))
 
     # Capacity equalities with binary slack at each node/time/resource.
     for node in nodes:
