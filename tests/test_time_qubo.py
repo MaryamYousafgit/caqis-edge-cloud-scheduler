@@ -1,0 +1,240 @@
+import numpy as np
+import pytest
+
+from caqis.annealing import simulated_annealing
+from caqis.models import CarbonSignal, EdgeNode, Workload
+from caqis.time_qubo import build_time_expanded_qubo
+from caqis.workflow import NetworkLink, WorkflowTask
+
+
+def _small_model():
+    node = EdgeNode("edge", "r", 2, 4, 5, 20)
+    carbon = CarbonSignal({"r": 300})
+    tasks = [
+        WorkflowTask("a", "wf-a", Workload("a", 1, 1, 20, {"edge": 2})),
+        WorkflowTask("b", "wf-b", Workload("b", 1, 1, 20, {"edge": 2})),
+    ]
+    return build_time_expanded_qubo(
+        tasks, [node], carbon, [], slot_seconds=1, horizon_seconds=2
+    )
+
+
+def test_time_expanded_options_respect_dependency_and_shared_link():
+    node = EdgeNode("edge", "r", 2, 4, 5, 20)
+    carbon = CarbonSignal({"r": 300})
+    link = NetworkLink("shared", 8)
+    tasks = [
+        WorkflowTask(
+            "a", "wf-a", Workload("a", 1, 1, 20, {"edge": 2}),
+            network_path=("shared",), input_data_mb=1
+        ),
+        WorkflowTask(
+            "b", "wf-b", Workload("b", 1, 1, 20, {"edge": 2}),
+            network_path=("shared",), input_data_mb=1
+        ),
+    ]
+    model = build_time_expanded_qubo(
+        tasks, [node], carbon, [link], slot_seconds=1, horizon_seconds=10
+    )
+    assert model.options
+    assert model.conflicts
+    assert len(model.labels) >= len(model.options)
+    assert np.isfinite(model.energy(np.zeros(len(model.labels), dtype=np.int8)))
+
+
+def test_time_expanded_rejects_task_with_no_feasible_option():
+    node = EdgeNode("edge", "r", 1, 1, 5, 20)
+    task = WorkflowTask("a", "wf", Workload("a", 2, 1, 5, {"edge": 1}))
+    with pytest.raises(ValueError, match="no feasible time option"):
+        build_time_expanded_qubo([task], [node], CarbonSignal({"r": 300}), [])
+
+
+def test_time_expanded_small_model_has_exactly_one_penalty():
+    model = _small_model()
+    assignment_constraints = model.constraints[:len(model.task_ids)]
+    assert len(assignment_constraints) == len(model.task_ids)
+    for terms, target in assignment_constraints:
+        assert target == 1
+        assert all(i < len(model.options) for i, _ in terms)
+        assert len(terms) == 1
+
+
+def test_matrix_representation_matches_direct_energy_for_every_small_state():
+    model = _small_model()
+    matrix, offset = model.matrix_and_offset()
+    assert matrix.shape == (len(model.labels), len(model.labels))
+    assert np.allclose(matrix, matrix.T)
+    rng = np.random.default_rng(19)
+    states = [np.zeros(len(model.labels), dtype=np.int8)]
+    states.extend(
+        rng.integers(0, 2, size=len(model.labels), dtype=np.int8)
+        for _ in range(256)
+    )
+    for bits in states:
+        assert model.energy(bits) == pytest.approx(
+            float(bits @ matrix @ bits + offset)
+        )
+
+
+def test_energy_and_decoder_reject_non_binary_states():
+    model = _small_model()
+    invalid = np.zeros(len(model.labels), dtype=float)
+    invalid[0] = 0.5
+    with pytest.raises(ValueError, match="binary"):
+        model.energy(invalid)
+    with pytest.raises(ValueError, match="binary"):
+        model.decode(invalid)
+
+
+
+def test_existing_simulated_annealer_accepts_time_expanded_model():
+    model = _small_model()
+    bits, energy, elapsed_ms = simulated_annealing(
+        model, seed=7, time_budget_s=0.02, max_sweeps=20
+    )
+    assert bits.shape == (len(model.labels),)
+    assert np.isin(bits, (0, 1)).all()
+    assert energy == pytest.approx(model.energy(bits))
+    assert elapsed_ms >= 0
+
+
+from caqis.time_qubo import validate_time_schedule
+
+
+def _validation_case(*, node_cpu=2, with_link=False, dependent=False):
+    node = EdgeNode("edge", "r", node_cpu, 4, 5, 20)
+    carbon = CarbonSignal({"r": 300})
+    links = [NetworkLink("shared", 8)] if with_link else []
+    tasks = [
+        WorkflowTask(
+            "a", "wf-a", Workload("a", 1, 1, 20, {"edge": 2}),
+            network_path=("shared",) if with_link else (),
+            input_data_mb=1 if with_link else 0,
+        ),
+        WorkflowTask(
+            "b", "wf-b", Workload("b", 1, 1, 20, {"edge": 2}),
+            dependencies=("a",) if dependent else (),
+            network_path=("shared",) if with_link else (),
+            input_data_mb=1 if with_link else 0,
+        ),
+    ]
+    model = build_time_expanded_qubo(
+        tasks, [node], carbon, links, slot_seconds=1, horizon_seconds=10
+    )
+    return model, tasks, [node], links
+
+
+def _option(model, task_id, start_slot):
+    return next(
+        option for option in model.options
+        if option.task_id == task_id and option.start_slot == start_slot
+    )
+
+
+def test_independent_validator_accepts_feasible_sequential_schedule():
+    model, tasks, nodes, links = _validation_case()
+    selected = {"a": _option(model, "a", 0), "b": _option(model, "b", 2)}
+    assert validate_time_schedule(model, selected, tasks, nodes, links) == ()
+
+
+def test_independent_validator_detects_missing_task():
+    model, tasks, nodes, links = _validation_case()
+    selected = {"a": _option(model, "a", 0)}
+    violations = validate_time_schedule(model, selected, tasks, nodes, links)
+    assert any("task b has no selected option" in item for item in violations)
+
+
+def test_independent_validator_detects_dependency_violation():
+    model, tasks, nodes, links = _validation_case(dependent=True)
+    selected = {"a": _option(model, "a", 0), "b": _option(model, "b", 0)}
+    violations = validate_time_schedule(model, selected, tasks, nodes, links)
+    assert any("starts before dependency a finishes" in item for item in violations)
+
+
+def test_independent_validator_detects_shared_link_overlap():
+    model, tasks, nodes, links = _validation_case(with_link=True)
+    selected = {"a": _option(model, "a", 0), "b": _option(model, "b", 0)}
+    violations = validate_time_schedule(model, selected, tasks, nodes, links)
+    assert any("overlap on shared link" in item for item in violations)
+
+
+def test_independent_validator_detects_node_capacity_overload():
+    model, tasks, nodes, links = _validation_case(node_cpu=1.5)
+    selected = {"a": _option(model, "a", 0), "b": _option(model, "b", 0)}
+    violations = validate_time_schedule(model, selected, tasks, nodes, links)
+    assert any("CPU capacity exceeded" in item for item in violations)
+
+
+def test_annealer_result_is_checked_by_independent_validator():
+    node = EdgeNode("edge", "r", 2, 4, 5, 20)
+    carbon = CarbonSignal({"r": 300})
+    tasks = [
+        WorkflowTask("a", "wf-a", Workload("a", 1, 1, 20, {"edge": 2})),
+        WorkflowTask("b", "wf-b", Workload("b", 1, 1, 20, {"edge": 2})),
+    ]
+    model = build_time_expanded_qubo(
+        tasks, [node], carbon, [], slot_seconds=1, horizon_seconds=2
+    )
+    bits, _, _ = simulated_annealing(
+        model, seed=7, time_budget_s=0.05, max_sweeps=30
+    )
+    selected = model.decode(bits)
+    assert validate_time_schedule(model, selected, tasks, [node], []) == ()
+
+
+def test_tiny_qubo_minimum_matches_exhaustive_feasible_schedule_search():
+    from itertools import product
+
+    node = EdgeNode("tiny", "r", 0.5, 0.5, 2, 10)
+    carbon = CarbonSignal({"r": 250})
+    tasks = [
+        WorkflowTask("x", "wf-x", Workload("x", 0.25, 0.25, 1, {"tiny": 1})),
+        WorkflowTask("y", "wf-y", Workload("y", 0.25, 0.25, 1, {"tiny": 1})),
+    ]
+    model = build_time_expanded_qubo(
+        tasks, [node], carbon, [], slot_seconds=1, horizon_seconds=1,
+        penalty_weight=1000,
+    )
+    feasible_energies = []
+    for state in product((0, 1), repeat=len(model.labels)):
+        bits = np.asarray(state, dtype=np.int8)
+        try:
+            selected = model.decode(bits)
+        except ValueError:
+            continue
+        if len(selected) != len(tasks):
+            continue
+        if validate_time_schedule(model, selected, tasks, [node], []):
+            continue
+        feasible_energies.append(model.energy(bits))
+
+    assert feasible_energies
+    best_state = min(
+        product((0, 1), repeat=len(model.labels)),
+        key=lambda state: model.energy(np.asarray(state, dtype=np.int8)),
+    )
+    best_bits = np.asarray(best_state, dtype=np.int8)
+    best_schedule = model.decode(best_bits)
+    assert validate_time_schedule(model, best_schedule, tasks, [node], []) == ()
+    assert model.energy(best_bits) == pytest.approx(min(feasible_energies))
+
+
+def test_feasible_schedule_encoding_sets_option_and_slack_bits():
+    from caqis.time_qubo import encode_time_schedule
+
+    model, tasks, nodes, links = _validation_case()
+    selected = {"a": _option(model, "a", 0), "b": _option(model, "b", 2)}
+    bits = encode_time_schedule(model, selected, tasks, nodes, links)
+    assert model.decode(bits) == selected
+    assert model.energy(bits) == pytest.approx(
+        sum(option.carbon_gco2 for option in selected.values())
+    )
+
+
+def test_feasible_schedule_encoder_rejects_invalid_schedule():
+    from caqis.time_qubo import encode_time_schedule
+
+    model, tasks, nodes, links = _validation_case(dependent=True)
+    selected = {"a": _option(model, "a", 0), "b": _option(model, "b", 0)}
+    with pytest.raises(ValueError, match="cannot encode an infeasible schedule"):
+        encode_time_schedule(model, selected, tasks, nodes, links)

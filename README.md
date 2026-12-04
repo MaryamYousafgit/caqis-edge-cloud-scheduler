@@ -93,4 +93,15 @@ The optional assignment-repair operator was evaluated in a separate 100-seed pai
 
 The shared rejection objective is implemented in the QUBO, Genetic Algorithm, and MILP formulations. The 30-seed rejection study and 1,080-run penalty-sensitivity experiment are complete. The multi-epoch deferred-work lifecycle study is now implemented separately, modeling queue aging, retries, expiration, and carbon variation; see [lifecyclestudy.md](docs/lifecyclestudy.md).
 
-As of 4 December 2026, 59 automated tests pass. Ruff passes for the source package, test suite, and new cross-workflow experiment scripts. A repository-wide Ruff check still reports legacy style findings in older paper utility scripts; these are separate from the scheduling implementation. The initial cross-workflow pilot covers 10 seeds, 24 tasks, four dependent workflows, and 25/50/100 Mbps shared-link conditions. Its results are documented as simulation evidence, not as a proven carbon reduction or a completed QUBO integration. The publication-oriented manuscript is maintained as versioned Word/PDF files in the paper folder; it remains a research draft, not a camera-ready or accepted paper.
+As of 4 December 2026, 74 automated tests pass. Ruff passes for the new time-expanded QUBO source, tests, and experiment runner. A repository-wide Ruff check still reports legacy style findings in older paper utility scripts; these are separate from the scheduling implementation. The initial cross-workflow pilot covers 10 seeds, 24 tasks, four dependent workflows, and 25/50/100 Mbps shared-link conditions. Its results are documented as simulation evidence, not as a proven carbon reduction or a completed QUBO integration. The publication-oriented manuscript is maintained as versioned Word/PDF files in the paper folder; it remains a research draft, not a camera-ready or accepted paper.
+
+
+## Time-expanded QUBO validation
+
+The experimental time-indexed QUBO extends the scheduler to task start times, workflow dependencies, shared-link transfer conflicts, and concurrent node CPU/memory limits. It remains separate from the original single-epoch QUBO. Its decoded schedules are checked by an independent validator, and a synthetic four-task experiment tests a verified heuristic warm start with the existing simulated annealer. See [time-expanded QUBO design and validation](docs/time_expanded_qubo_design.md) and run:
+
+```powershell
+python experiments\run_time_qubo_validation.py --seeds 5 --time-budget 0.25
+```
+
+The initial random-start test found 0/5 feasible results; the verified warm-start test retained feasibility in 5/5 runs but did not improve the objective in this small scenario. These are preliminary synthetic results, not evidence of superiority or scalability.

@@ -89,3 +89,5 @@ desktop.ini
 # Build metadata
 *.egg-info/
 
+
+!results/time_qubo_validation.csv
