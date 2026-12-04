@@ -105,3 +105,6 @@ python experiments\run_time_qubo_validation.py --seeds 5 --time-budget 0.25
 ```
 
 The initial random-start test found 0/5 feasible results; the verified warm-start test retained feasibility in 5/5 runs but did not improve the objective in this small scenario. These are preliminary synthetic results, not evidence of superiority or scalability.
+
+
+The time-expanded model-construction scaling microbenchmark is reproducible with `python experiments\benchmark_time_qubo_scaling.py --sizes 4 8 12 16 24 32 --horizon 40 --repeats 2`. It records candidate options, variables, conflicts, model-build time, and heuristic feasibility checks; results are synthetic and do not measure QUBO solver quality.

@@ -46,3 +46,27 @@ The CSV output is `results/time_qubo_validation.csv`. All values are synthetic e
 The implementation audit added input checks for duplicate node and link IDs and rejects cyclic workflow dependency graphs before generating options. The independent schedule validator now verifies that every selected option is an unchanged candidate from the supplied QUBO, that the model task set matches the supplied task set, and that transfer, propagation, compute, deadline, and resource details are consistent with the workload and link metadata. This prevents a modified or fabricated option from being accepted as a valid schedule.
 
 Five additional regression tests cover duplicate identifiers, dependency cycles, altered options, and mismatched task sets. The focused QUBO test module now passes 20 tests; the full repository suite passes 79 tests. These checks improve implementation integrity but do not yet establish solver quality or research novelty.
+
+
+## Synthetic model-construction scaling study (4 December 2026)
+
+The reproducible runner `experiments/benchmark_time_qubo_scaling.py` measures model construction over increasing task counts. It uses four dependent workflows, two nodes, one shared link, a 40-slot horizon, two repetitions per size, and the median build time. All workload, network, power, and carbon inputs are synthetic.
+
+| Tasks | Task options | Binary variables | Pairwise conflicts | Median build time | Heuristic tasks assigned |
+|---:|---:|---:|---:|---:|---:|
+| 4 | 300 | 1,260 | 894 | 67 ms | 4/4 |
+| 8 | 600 | 1,560 | 16,552 | 269 ms | 8/8 |
+| 12 | 900 | 1,860 | 34,594 | 730 ms | 12/12 |
+| 16 | 1,200 | 2,160 | 55,020 | 1,476 ms | 16/16 |
+| 24 | 1,800 | 2,760 | 103,024 | 3,373 ms | 24/24 |
+| 32 | 2,400 | 3,360 | 160,564 | 6,697 ms | 32/32 |
+
+The heuristic assigned every task in these constructed cases. Model-construction time increased from about 67 ms at four tasks to about 6.7 seconds at 32 tasks. The number of pairwise conflicts grew substantially faster than the number of binary variables. This is an implementation-level scalability warning: the current all-pairs conflict-generation approach is a bottleneck and should be optimized before attempting much larger instances.
+
+The benchmark does **not** run the QUBO optimizer and does not establish that the QUBO improves carbon, makespan, or feasibility over the heuristic. The heuristic columns are contextual feasibility checks only. Raw rows are committed in `results/time_qubo_scaling.csv`. Reproduce with:
+
+```powershell
+python experiments\benchmark_time_qubo_scaling.py --sizes 4 8 12 16 24 32 --horizon 40 --repeats 2
+```
+
+These results are specific to the connected PC and this synthetic scenario generator; report them as a local model-construction microbenchmark, not a general hardware-independent complexity result.
