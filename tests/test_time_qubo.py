@@ -1,4 +1,4 @@
-import numpy as np
+﻿import numpy as np
 import pytest
 
 from caqis.annealing import simulated_annealing
@@ -344,3 +344,51 @@ def test_shared_link_conflicts_do_not_penalize_alternative_options_of_same_task(
     )
     assert len(model.options) > 1
     assert model.conflicts == []
+
+
+def test_feasible_local_search_reduces_carbon_without_violations():
+    from caqis.time_qubo import refine_feasible_schedule
+
+    nodes = [
+        EdgeNode("edge", "low", 2, 4, 5, 15),
+        EdgeNode("cloud", "high", 4, 8, 5, 15),
+    ]
+    carbon = CarbonSignal({"low": 25, "high": 400})
+    task = WorkflowTask(
+        "job", "wf",
+        Workload(
+            "job", 1, 1, 10, {"edge": 9, "cloud": 2},
+            {"edge": 10, "cloud": 10},
+        ),
+    )
+    model = build_time_expanded_qubo(
+        [task], nodes, carbon, [], slot_seconds=1, horizon_seconds=10,
+    )
+    initial = {"job": next(
+        option for option in model.options if option.node_id == "cloud"
+    )}
+    refined = refine_feasible_schedule(
+        model, initial, [task], nodes, [],
+    )
+    assert refined["job"].node_id == "edge"
+    assert refined["job"].carbon_gco2 < initial["job"].carbon_gco2
+    assert validate_time_schedule(model, refined, [task], nodes, []) == ()
+
+
+def test_feasible_local_search_rejects_invalid_seed():
+    from caqis.time_qubo import refine_feasible_schedule
+
+    model, tasks, nodes, links = _validation_case()
+    with pytest.raises(ValueError, match="initial schedule must be feasible"):
+        refine_feasible_schedule(model, {"a": _option(model, "a", 0)}, tasks, nodes, links)
+
+
+def test_feasible_local_search_requires_positive_pass_limit():
+    from caqis.time_qubo import refine_feasible_schedule
+
+    model, tasks, nodes, links = _validation_case()
+    selected = {"a": _option(model, "a", 0), "b": _option(model, "b", 2)}
+    with pytest.raises(ValueError, match="at least one"):
+        refine_feasible_schedule(
+            model, selected, tasks, nodes, links, max_passes=0
+        )

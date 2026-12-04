@@ -1,0 +1,6 @@
+edge_carbon_intensity,tasks,baseline_feasible,refined_feasible,baseline_cloud_tasks,refined_edge_tasks,baseline_carbon_gco2,refined_carbon_gco2,carbon_reduction_percent,baseline_makespan_s,refined_makespan_s,deadline_misses
+55,4,True,True,4,1,0.008333333333333333,0.007693749999999999,7.675000000000008,6,10,0
+60,4,True,True,4,1,0.008333333333333333,0.007825,6.099999999999994,6,10,0
+65,4,True,True,4,1,0.008333333333333333,0.00795625,4.525000000000001,6,10,0
+70,4,True,True,4,1,0.008333333333333333,0.0080875,2.950000000000008,6,10,0
+75,4,True,True,4,1,0.008333333333333333,0.008218749999999999,1.375000000000015,6,10,0

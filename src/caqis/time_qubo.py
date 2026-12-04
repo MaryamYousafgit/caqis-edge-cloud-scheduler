@@ -449,3 +449,80 @@ def encode_time_schedule(
     if not np.isclose(model.energy(bits), expected_objective, rtol=1e-9, atol=1e-12):
         raise ValueError("encoded schedule does not satisfy the QUBO constraints")
     return bits
+
+
+def refine_feasible_schedule(
+    model: TimeExpandedQubo,
+    selected: dict[str, TimeOption],
+    tasks: list[WorkflowTask],
+    nodes: list[EdgeNode],
+    links: list[NetworkLink],
+    *,
+    max_passes: int = 10,
+) -> dict[str, TimeOption]:
+    """Improve a feasible seed by accepting only validated carbon-reducing moves.
+
+    This deterministic coordinate-descent baseline changes one task option at a
+    time. Every accepted move is checked by the independent schedule validator,
+    so dependencies, deadlines, shared links, and node capacities remain valid.
+    It is a classical local-search baseline, not a quantum optimizer.
+    """
+    if max_passes < 1:
+        raise ValueError("max_passes must be at least one")
+    violations = validate_time_schedule(model, selected, tasks, nodes, links)
+    if violations:
+        raise ValueError(
+            "initial schedule must be feasible: " + "; ".join(violations)
+        )
+
+    current = dict(selected)
+    options_by_task: dict[str, list[TimeOption]] = {
+        task_id: [] for task_id in model.task_ids
+    }
+    for option in model.options:
+        options_by_task[option.task_id].append(option)
+
+    for _ in range(max_passes):
+        changed = False
+        for task_id in model.task_ids:
+            incumbent = current[task_id]
+            incumbent_carbon = sum(
+                option.carbon_gco2 for option in current.values()
+            )
+            candidates = sorted(
+                options_by_task[task_id],
+                key=lambda option: (
+                    option.carbon_gco2,
+                    option.finish_slot,
+                    option.node_id,
+                    option.start_slot,
+                ),
+            )
+            best = incumbent
+            best_total = incumbent_carbon
+            for candidate in candidates:
+                if candidate == incumbent:
+                    continue
+                trial = dict(current)
+                trial[task_id] = candidate
+                if validate_time_schedule(model, trial, tasks, nodes, links):
+                    continue
+                trial_total = sum(
+                    option.carbon_gco2 for option in trial.values()
+                )
+                if trial_total < best_total - 1e-12:
+                    best = candidate
+                    best_total = trial_total
+            if best != incumbent:
+                current[task_id] = best
+                changed = True
+        if not changed:
+            break
+
+    final_violations = validate_time_schedule(model, current, tasks, nodes, links)
+    if final_violations:
+        raise RuntimeError(
+            "feasibility-preserving search produced an invalid schedule: "
+            + "; ".join(final_violations)
+        )
+    return current
