@@ -98,3 +98,10 @@ desktop.ini
 !results/multi_scenario_refinement.csv
 !figures/multi_scenario_refinement_carbon.png
 !figures/multi_scenario_refinement_makespan.png
+
+!results/factor_sensitivity.csv
+!results/factor_sensitivity_summary.csv
+!figures/network_capacity_sensitivity_carbon_reduction.png
+!figures/network_capacity_sensitivity_makespan.png
+!figures/carbon_intensity_sensitivity_carbon_reduction.png
+!figures/carbon_intensity_sensitivity_makespan.png
