@@ -136,3 +136,25 @@ Reproduce from the project root:
 python experiments\run_factor_sensitivity.py --seeds 10
 python experiments\analyze_factor_sensitivity.py
 ```
+
+## Two-factor cross-workflow sensitivity
+
+A 4 × 4 factorial sensitivity study evaluates 64 synthetic instances across
+16 combinations of shared-link capacity (16, 32, 64, 100 Mbps) and edge
+carbon intensity (60, 120, 180, 240 gCO2/kWh), using four paired workload
+seeds. All 64 refined schedules passed independent feasibility validation
+with zero deadline misses. Mean carbon reduction ranged from 7.88% to 33.80%
+across the tested conditions. Above 32 Mbps, the network-capacity results
+plateaued for this workload family. This is exploratory model-specific
+evidence, not a general performance claim or an optimality comparison.
+See [two-factor sensitivity study](docs/two_factor_sensitivity.md).
+
+## Submission deliverables
+
+A consolidated project package is available at
+`deliverables/CAQIS_Submission_Package.zip`. It contains the updated technical
+report (DOCX/PDF), 12-slide presentation (PPTX/PDF), supplementary
+cross-workflow extension report, and key sensitivity datasets and figures.
+The technical report appends the verified cross-workflow experiments to the
+previous report revision. Review the accompanying
+`deliverables/README_Submission.txt` for scope and research-integrity notes.
