@@ -43,6 +43,7 @@ The docs folder uses shorter, easier-to-read filenames:
 - [Optimizer tests](docs/optimizertests.md)
 - [Report outline](docs/reportoutline.md)
 - [Cross-workflow bottleneck pilot](docs/crossworkflowstudy.md)
+- [Paired network and carbon factor sensitivity study](docs/factor_sensitivity_design.md)
 
 ## Running the project
 
@@ -94,7 +95,7 @@ The optional assignment-repair operator was evaluated in a separate 100-seed pai
 
 The shared rejection objective is implemented in the QUBO, Genetic Algorithm, and MILP formulations. The 30-seed rejection study and 1,080-run penalty-sensitivity experiment are complete. The multi-epoch deferred-work lifecycle study is now implemented separately, modeling queue aging, retries, expiration, and carbon variation; see [lifecyclestudy.md](docs/lifecyclestudy.md).
 
-As of 5 December 2026, 84 automated tests pass. Ruff passes for the new time-expanded QUBO source, tests, and experiment runner. A repository-wide Ruff check still reports legacy style findings in older paper utility scripts; these are separate from the scheduling implementation. The initial cross-workflow pilot covers 10 seeds, 24 tasks, four dependent workflows, and 25/50/100 Mbps shared-link conditions. Its results are documented as simulation evidence, not as a proven carbon reduction or a completed QUBO integration. The publication-oriented manuscript is maintained as versioned Word/PDF files in the paper folder; it remains a research draft, not a camera-ready or accepted paper.
+As of 5 December 2026, 86 automated tests pass, and `ruff check src tests experiments` passes repository-wide. The initial cross-workflow pilot covers 10 seeds, 24 tasks, four dependent workflows, and 25/50/100 Mbps shared-link conditions. Its results are documented as simulation evidence, not as a proven carbon reduction or a completed QUBO integration. The publication-oriented manuscript is maintained as versioned Word/PDF files in the paper folder; it remains a research draft, not a camera-ready or accepted paper.
 
 
 ## Time-expanded QUBO validation
@@ -115,3 +116,23 @@ The time-expanded QUBO prototype now includes a separate feasibility-preserving 
 
 
 The multi-scenario refinement study evaluates 12 synthetic instances with eight dependent tasks across three workflows, varying shared-link capacity and edge-region carbon intensity. All 12 refined schedules remained feasible with no deadline misses, and all 12 reduced modeled carbon relative to the same slot-feasible greedy seed. Mean carbon reduction ranged from 7.88% to 28.87% across the three combined link/carbon profiles, with a mean makespan increase of 0.75–1.25 seconds. This is preliminary synthetic evidence for a carbon/completion-time trade-off, not proof of general scheduler superiority. Reproduce with python experiments\run_multi_scenario_refinement.py --seeds 4 and python experiments\analyze_multi_scenario_refinement.py.
+
+## Paired cross-workflow factor sensitivity
+
+A separate one-factor-at-a-time study evaluates 80 synthetic instances: ten
+paired workload seeds at each of four shared-link capacities and four edge
+carbon-intensity values. All 80 refined schedules passed independent
+feasibility validation, with zero deadline misses. Mean modeled carbon
+reduction declined from 27.87% to 1.01% as edge intensity rose from 90 to
+320 gCO2/kWh. In the network sweep, the mean reduction was 16.43% at 16 Mbps
+and 16.13% at 32, 64, and 100 Mbps; mean makespan was higher at 16 Mbps.
+These results are specific to the synthetic workload and exclusive-link
+reservation model. They compare refinement with a feasible greedy seed, not
+with an optimal scheduler. See [factor sensitivity design and results](docs/factor_sensitivity_design.md).
+
+Reproduce from the project root:
+
+```powershell
+python experiments\run_factor_sensitivity.py --seeds 10
+python experiments\analyze_factor_sensitivity.py
+```
