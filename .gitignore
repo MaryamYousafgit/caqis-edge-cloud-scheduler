@@ -127,3 +127,7 @@ desktop.ini
 /paper/~$*
 /paper_audit_text.txt
 /deliverables/build_presentation_final.py
+
+# Research manuscripts and submission deliverables are shared separately
+/paper/
+/deliverables/
