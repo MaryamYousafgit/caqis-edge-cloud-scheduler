@@ -105,3 +105,25 @@ desktop.ini
 !figures/network_capacity_sensitivity_makespan.png
 !figures/carbon_intensity_sensitivity_carbon_reduction.png
 !figures/carbon_intensity_sensitivity_makespan.png
+
+
+# Local paper-build and packaging workspaces (keep out of the source repository)
+/CAQIS_Architecture_Focused_Overleaf_Project.zip
+/CAQIS_Final_IEEE_Overleaf_Project.zip
+/FINAL_PAPER_ARCHITECTURE_FOCUSED/
+/FINAL_PAPER_OVERLEAF/
+/FINAL_PAPER_POLISHED_NEW/
+/FINAL_PAPER_SIMPLE_20PAGES/
+/FINAL_SUBMISSION/
+/Overleaf_Humanized_Paper/
+/build_final_overleaf.py
+/move_vector_diagram.py
+/polish_final_overleaf.py
+/polish_manuscript.ps1
+/replace_section.ps1
+/replace_section.py
+/validate_and_package.py
+/paper/archive/
+/paper/~$*
+/paper_audit_text.txt
+/deliverables/build_presentation_final.py
